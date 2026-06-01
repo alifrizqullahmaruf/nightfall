@@ -275,7 +275,9 @@ export default function GameBoard() {
         <div className="flex items-center gap-4">
           <p className="font-display text-xs uppercase tracking-[0.25em]">
             <span className="text-ash">Nyawa Beast </span>
-            <span className="text-blood-bright">♥ {state.beastHp}</span>
+            <span key={state.beastHp} className="nf-hp-flash text-blood-bright">
+              ♥ {state.beastHp}
+            </span>
             <span className="text-ash">/12</span>
           </p>
           <button
