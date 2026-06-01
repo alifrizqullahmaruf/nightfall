@@ -191,29 +191,6 @@ body {
   }
 }
 
-/* Kartu flip 3D (untuk reveal). */
-.nf-flip {
-  perspective: 700px;
-}
-.nf-flip-inner {
-  position: relative;
-  height: 100%;
-  width: 100%;
-  transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.nf-flip-face {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 0.375rem;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-.nf-flip-back {
-  transform: rotateY(180deg);
-}
-
 /* HP berkedip saat berubah. */
 @keyframes nf-hp-flash {
   0% {
@@ -233,9 +210,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nf-flip-inner {
-    transition: none;
-  }
   .nf-hp-flash {
     animation: none;
   }
