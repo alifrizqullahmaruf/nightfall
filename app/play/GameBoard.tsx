@@ -2,50 +2,223 @@
 
 import { useState } from "react";
 import { createInitialGameState } from "@/lib/game/setup";
-import type { GameState } from "@/lib/game/types";
+import { playTurn, type EffectParams, type TurnAction } from "@/lib/game/playTurn";
+import type { Color, GameState, Role } from "@/lib/game/types";
 import PlayingCard from "../_components/PlayingCard";
 import RankingBoard from "../_components/RankingBoard";
 
-const ROLE_LABEL = { beast: "Sang Pemangsa", hunter: "Pemburu" } as const;
+const ROLE_LABEL: Record<Role, string> = {
+  beast: "Sang Pemangsa",
+  hunter: "Pemburu",
+};
 
-function Residents({ humans, vampires }: { humans: number; vampires: number }) {
-  const total = humans + vampires;
-  return (
-    <div className="flex items-center justify-center gap-1">
-      {Array.from({ length: total }, (_, i) => {
-        const cursed = i < vampires;
-        return (
-          <span
-            key={i}
-            title={cursed ? "Terkutuk" : "Manusia"}
-            className="h-3 w-3 rounded-full border"
-            style={{
-              background: cursed
-                ? "var(--color-blood)"
-                : "color-mix(in srgb, var(--color-parchment) 55%, transparent)",
-              borderColor: cursed
-                ? "var(--color-blood-bright)"
-                : "color-mix(in srgb, var(--color-gold) 30%, transparent)",
-              boxShadow: cursed ? "0 0 8px -2px var(--color-blood)" : undefined,
-            }}
-          />
-        );
-      })}
-    </div>
-  );
+const EFFECT_LABEL: Record<number, string> = {
+  1: "buka kartumu ke lawan",
+  2: "buka kartu teratas deck",
+  3: "buka kartu lawan",
+  4: "tukar 2 kartumu",
+  5: "main 1 giliran lagi",
+  6: "tukar dengan lawan",
+  7: "tukar token Trump",
+  8: "akhiri ronde",
+};
+
+type Need =
+  | "none"
+  | "ownDistrict"
+  | "oppDistrict"
+  | "twoOwn"
+  | "district"
+  | "color";
+
+function effectNeed(value: number): Need {
+  switch (value) {
+    case 1:
+      return "ownDistrict";
+    case 3:
+      return "oppDistrict";
+    case 4:
+      return "twoOwn";
+    case 6:
+      return "district";
+    case 7:
+      return "color";
+    default:
+      return "none";
+  }
 }
 
+type Pending =
+  | { kind: "idle" }
+  | { kind: "swapSlot" }
+  | {
+      kind: "target";
+      base: TurnAction;
+      need: Need;
+      value: number;
+      firstDistrict?: number;
+    };
+
+const HINTS: Record<Exclude<Need, "none">, string> = {
+  ownDistrict: "Pilih kartumu yang akan dibuka ke lawan.",
+  oppDistrict: "Pilih kartu lawan yang akan dibuka.",
+  twoOwn: "Pilih kartu pertamamu untuk ditukar posisinya.",
+  district: "Pilih distrik untuk menukar kartumu dengan kartu lawan di sana.",
+  color: "Pilih warna untuk dijadikan Trump baru.",
+};
+
 export default function GameBoard() {
-  // Lazy init (sekali). Komponen ini dimuat via dynamic({ ssr: false }) sehingga
-  // Math.random hanya jalan di klien → tak ada hydration mismatch.
   const [state, setState] = useState<GameState>(() =>
     createInitialGameState(Math.random),
   );
+  const [pending, setPending] = useState<Pending>({ kind: "idle" });
+  const [log, setLog] = useState<string[]>([]);
 
+  const current = state.currentTurn;
   const trump = state.colorRanking[0];
+  const finished = state.phase === "finished";
+  const canCallEnd = !finished && state.discard.length >= 6;
+  const drawn = state.deck[0];
+
+  function pushLog(line: string) {
+    setLog((l) => [line, ...l].slice(0, 8));
+  }
+
+  function commit(action: TurnAction, discardedValue: number | null) {
+    const actor = state.currentTurn;
+    try {
+      const next = playTurn(state, actor, action, Math.random);
+      if (action.type === "callEnd") {
+        pushLog(`${ROLE_LABEL[actor]}: memanggil akhir ronde.`);
+      } else if (discardedValue !== null) {
+        pushLog(
+          `${ROLE_LABEL[actor]}: buang ${discardedValue} → ${EFFECT_LABEL[discardedValue]}.`,
+        );
+      }
+      if (next.winner && next.phase === "finished") {
+        pushLog(`★ ${ROLE_LABEL[next.winner]} menang!`);
+      } else if (next.round !== state.round) {
+        pushLog(`— Ronde ${next.round} dimulai —`);
+      }
+      setState(next);
+    } catch (e) {
+      pushLog(`✖ ${(e as Error).message}`);
+    }
+    setPending({ kind: "idle" });
+  }
+
+  // ── Aksi utama ───────────────────────────────────────────────
+  function onBuang() {
+    if (state.deck.length === 0) {
+      commit({ type: "discardDrawn" }, null);
+      return;
+    }
+    const value = drawn.value;
+    const need = effectNeed(value);
+    if (need === "none") commit({ type: "discardDrawn" }, value);
+    else setPending({ kind: "target", base: { type: "discardDrawn" }, need, value });
+  }
+
+  function onTukar() {
+    setPending({ kind: "swapSlot" });
+  }
+
+  function onPickSlot(slot: number) {
+    const removed = state.hands[current][slot];
+    const need = effectNeed(removed.value);
+    const base: TurnAction = { type: "swap", slot };
+    if (need === "none") commit(base, removed.value);
+    else setPending({ kind: "target", base, need, value: removed.value });
+  }
+
+  function finalize(params: EffectParams) {
+    if (pending.kind !== "target") return;
+    const base = pending.base;
+    if (base.type === "callEnd") return;
+    commit({ ...base, params } as TurnAction, pending.value);
+  }
+
+  // ── Klik elemen papan saat menyasar target ───────────────────
+  function onRackClick(role: Role, i: number) {
+    if (pending.kind === "swapSlot") {
+      if (role === current) onPickSlot(i);
+      return;
+    }
+    if (pending.kind !== "target") return;
+    const { need } = pending;
+    if (need === "ownDistrict" && role === current) finalize({ district: i });
+    else if (need === "oppDistrict" && role !== current) finalize({ district: i });
+    else if (need === "twoOwn" && role === current) {
+      if (pending.firstDistrict === undefined) {
+        setPending({ ...pending, firstDistrict: i });
+      } else if (pending.firstDistrict !== i) {
+        finalize({ districtA: pending.firstDistrict, districtB: i });
+      }
+    }
+  }
+
+  function onDistrictClick(i: number) {
+    if (pending.kind === "target" && pending.need === "district")
+      finalize({ district: i });
+  }
+
+  function onColorPick(color: Color) {
+    if (pending.kind === "target" && pending.need === "color")
+      finalize({ targetColor: color });
+  }
+
+  function newGame() {
+    setState(createInitialGameState(Math.random));
+    setPending({ kind: "idle" });
+    setLog([]);
+  }
+
+  // ── Flag seleksi ─────────────────────────────────────────────
+  const selCurrentRack =
+    pending.kind === "swapSlot" ||
+    (pending.kind === "target" &&
+      (pending.need === "ownDistrict" || pending.need === "twoOwn"));
+  const selOppRack = pending.kind === "target" && pending.need === "oppDistrict";
+  const selDistrict = pending.kind === "target" && pending.need === "district";
+  const selColor = pending.kind === "target" && pending.need === "color";
+
+  const hint =
+    pending.kind === "swapSlot"
+      ? "Pilih slot rak-mu untuk ditukar dengan kartu yang ditarik."
+      : pending.kind === "target"
+        ? pending.need === "twoOwn" && pending.firstDistrict !== undefined
+          ? "Pilih kartu kedua untuk ditukar posisinya."
+          : HINTS[pending.need as Exclude<Need, "none">]
+        : null;
+
+  function renderCard(role: Role, i: number) {
+    const card = state.hands[role][i];
+    const faceDown = !finished && role !== current && !card.revealed;
+    const selectable =
+      (selCurrentRack && role === current) || (selOppRack && role !== current);
+    const inner = (
+      <PlayingCard
+        value={card.value}
+        color={card.color}
+        revealed={card.revealed}
+        faceDown={faceDown}
+        isTrump={card.color === trump}
+      />
+    );
+    if (!selectable) return inner;
+    return (
+      <button
+        type="button"
+        onClick={() => onRackClick(role, i)}
+        className="rounded-md outline outline-2 outline-offset-2 outline-gold-light transition-transform hover:scale-105"
+      >
+        {inner}
+      </button>
+    );
+  }
 
   return (
-    <div className="flex w-full max-w-5xl flex-col items-center gap-8">
+    <div className="relative flex w-full max-w-5xl flex-col items-center gap-6">
       {/* HUD */}
       <div className="flex w-full flex-wrap items-center justify-between gap-4 border-y border-[color-mix(in_srgb,var(--color-gold)_18%,transparent)] py-3">
         <div className="flex items-center gap-2">
@@ -62,82 +235,177 @@ export default function GameBoard() {
                     ? "var(--color-gold-light)"
                     : "color-mix(in srgb, var(--color-gold) 22%, transparent)",
                 boxShadow:
-                  i + 1 === state.round
-                    ? "0 0 10px -1px var(--color-gold)"
-                    : undefined,
+                  i + 1 === state.round ? "0 0 10px -1px var(--color-gold)" : undefined,
               }}
             />
           ))}
         </div>
-
         <p className="font-display text-xs uppercase tracking-[0.3em] text-gold-light">
-          Giliran: {ROLE_LABEL[state.currentTurn]}
+          Giliran: {ROLE_LABEL[current]}
         </p>
-
-        <p className="font-display text-xs uppercase tracking-[0.25em] text-parchment">
-          <span className="text-ash">Nyawa Beast</span>{" "}
+        <p className="font-display text-xs uppercase tracking-[0.25em]">
+          <span className="text-ash">Nyawa Beast </span>
           <span className="text-blood-bright">♥ {state.beastHp}</span>
           <span className="text-ash">/12</span>
         </p>
       </div>
 
-      <div className="flex w-full flex-col items-center gap-6 sm:flex-row sm:items-stretch sm:justify-center sm:gap-10">
-        <RankingBoard ranking={state.colorRanking} />
+      <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-stretch sm:justify-center sm:gap-10">
+        <RankingBoard
+          ranking={state.colorRanking}
+          selectable={selColor}
+          onPick={onColorPick}
+        />
 
-        {/* Papan kota: 5 distrik */}
         <div className="grid grid-cols-5 gap-2 sm:gap-3">
-          {/* Rak Beast (menghadap tiap distrik) */}
-          {state.hands.beast.map((card, i) => (
+          {/* Rak Beast */}
+          {state.hands.beast.map((_, i) => (
             <div key={`b${i}`} className="flex justify-center">
-              <PlayingCard
-                value={card.value}
-                color={card.color}
-                revealed={card.revealed}
-                isTrump={card.color === trump}
-              />
+              {renderCard("beast", i)}
             </div>
           ))}
 
           {/* Penduduk per distrik */}
-          {state.districts.map((d, i) => (
-            <div
-              key={`d${i}`}
-              className="flex flex-col items-center gap-1 py-2"
-            >
-              <Residents humans={d.humans} vampires={d.vampires} />
-              <span className="font-display text-[0.55rem] uppercase tracking-[0.2em] text-ash">
-                Distrik {i + 1}
-              </span>
-            </div>
-          ))}
+          {state.districts.map((d, i) => {
+            const tokens = (
+              <div className="flex flex-col items-center gap-1 py-2">
+                <div className="flex items-center justify-center gap-1">
+                  {Array.from({ length: d.humans + d.vampires }, (_, k) => {
+                    const cursed = k < d.vampires;
+                    return (
+                      <span
+                        key={k}
+                        title={cursed ? "Terkutuk" : "Manusia"}
+                        className="h-3 w-3 rounded-full border"
+                        style={{
+                          background: cursed
+                            ? "var(--color-blood)"
+                            : "color-mix(in srgb, var(--color-parchment) 55%, transparent)",
+                          borderColor: cursed
+                            ? "var(--color-blood-bright)"
+                            : "color-mix(in srgb, var(--color-gold) 30%, transparent)",
+                          boxShadow: cursed ? "0 0 8px -2px var(--color-blood)" : undefined,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                <span className="font-display text-[0.55rem] uppercase tracking-[0.2em] text-ash">
+                  Distrik {i + 1}
+                </span>
+              </div>
+            );
+            return selDistrict ? (
+              <button
+                key={`d${i}`}
+                type="button"
+                onClick={() => onDistrictClick(i)}
+                className="rounded-md outline outline-2 outline-offset-2 outline-gold-light transition-transform hover:scale-105"
+              >
+                {tokens}
+              </button>
+            ) : (
+              <div key={`d${i}`}>{tokens}</div>
+            );
+          })}
 
           {/* Rak Hunter */}
-          {state.hands.hunter.map((card, i) => (
+          {state.hands.hunter.map((_, i) => (
             <div key={`h${i}`} className="flex justify-center">
-              <PlayingCard
-                value={card.value}
-                color={card.color}
-                revealed={card.revealed}
-                isTrump={card.color === trump}
-              />
+              {renderCard("hunter", i)}
             </div>
           ))}
         </div>
       </div>
 
-      {/* Deck + aksi sandbox */}
-      <div className="flex items-center gap-5">
-        <p className="font-display text-[0.65rem] uppercase tracking-[0.3em] text-ash">
-          Deck: {state.deck.length} · Buangan: {state.discard.length}
-        </p>
-        <button
-          type="button"
-          onClick={() => setState(createInitialGameState(Math.random))}
-          className="nf-btn nf-btn-ghost !px-6 !py-2 !text-[0.65rem]"
-        >
-          Bagikan Ulang
-        </button>
-      </div>
+      {/* Panel aksi */}
+      {finished ? (
+        <div className="flex flex-col items-center gap-4 border border-[color-mix(in_srgb,var(--color-blood)_50%,transparent)] bg-[color-mix(in_srgb,var(--color-blood)_10%,transparent)] px-10 py-6 text-center">
+          <p className="font-display text-lg uppercase tracking-[0.3em] text-parchment">
+            {state.winner ? `${ROLE_LABEL[state.winner]} Menang` : "Selesai"}
+          </p>
+          <button type="button" onClick={newGame} className="nf-btn nf-btn-primary !px-7 !py-2.5">
+            Main Lagi
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-3">
+          {hint ? (
+            <div className="flex items-center gap-4">
+              <p className="font-body text-sm italic text-gold-light">{hint}</p>
+              <button
+                type="button"
+                onClick={() => setPending({ kind: "idle" })}
+                className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash hover:text-parchment"
+              >
+                Batal
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <span className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
+                Ditarik
+              </span>
+              {drawn ? (
+                <PlayingCard
+                  value={drawn.value}
+                  color={drawn.color}
+                  isTrump={drawn.color === trump}
+                />
+              ) : (
+                <span className="font-body text-sm italic text-ash">Deck habis</span>
+              )}
+              <div className="flex flex-col gap-2">
+                {state.deck.length === 0 ? (
+                  <button type="button" onClick={onBuang} className="nf-btn nf-btn-primary !px-6 !py-2 !text-[0.65rem]">
+                    Selesaikan Ronde
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={onBuang}
+                      disabled={drawn.value === 8 && state.discard.length < 6}
+                      className="nf-btn nf-btn-primary !px-6 !py-2 !text-[0.65rem] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Buang &amp; Picu
+                    </button>
+                    <button type="button" onClick={onTukar} className="nf-btn nf-btn-ghost !px-6 !py-2 !text-[0.65rem]">
+                      Tukar ke Slot
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => commit({ type: "callEnd" }, null)}
+                  disabled={!canCallEnd}
+                  className="nf-btn nf-btn-ghost !px-6 !py-2 !text-[0.65rem] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Akhiri Ronde
+                </button>
+              </div>
+            </div>
+          )}
+          <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
+            Deck: {state.deck.length} · Buangan: {state.discard.length}
+          </p>
+        </div>
+      )}
+
+      {/* Log aksi */}
+      {log.length > 0 && (
+        <ul className="w-full max-w-md space-y-1 border-t border-[color-mix(in_srgb,var(--color-gold)_14%,transparent)] pt-3 text-center">
+          {log.map((line, i) => (
+            <li
+              key={i}
+              className="font-body text-xs text-ash"
+              style={{ opacity: 1 - i * 0.1 }}
+            >
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
