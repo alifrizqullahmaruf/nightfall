@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createInitialGameState } from "@/lib/game/setup";
 import { playTurn, type EffectParams, type TurnAction } from "@/lib/game/playTurn";
+import { playSound, setMuted, type SoundKind } from "@/lib/sound";
 import type { Color, GameState, Role } from "@/lib/game/types";
 import PlayingCard from "../_components/PlayingCard";
 import RankingBoard from "../_components/RankingBoard";
@@ -72,7 +73,10 @@ export default function GameBoard() {
     createInitialGameState(Math.random),
   );
   const [pending, setPending] = useState<Pending>({ kind: "idle" });
-  const [log, setLog] = useState<string[]>([]);
+  const [log, setLog] = useState<{ id: number; text: string }[]>([]);
+  const [muted, setMutedState] = useState(false);
+  const [gameId, setGameId] = useState(0);
+  const logId = useRef(0);
 
   const current = state.currentTurn;
   const trump = state.colorRanking[0];
@@ -80,8 +84,12 @@ export default function GameBoard() {
   const canCallEnd = !finished && state.discard.length >= 6;
   const drawn = state.deck[0];
 
-  function pushLog(line: string) {
-    setLog((l) => [line, ...l].slice(0, 8));
+  function pushLog(text: string) {
+    setLog((l) => [{ id: logId.current++, text }, ...l].slice(0, 8));
+  }
+
+  function sound(kind: SoundKind) {
+    playSound(kind);
   }
 
   function commit(action: TurnAction, discardedValue: number | null) {
@@ -90,19 +98,30 @@ export default function GameBoard() {
       const next = playTurn(state, actor, action, Math.random);
       if (action.type === "callEnd") {
         pushLog(`${ROLE_LABEL[actor]}: memanggil akhir ronde.`);
+        sound("play");
       } else if (discardedValue !== null) {
         pushLog(
           `${ROLE_LABEL[actor]}: buang ${discardedValue} → ${EFFECT_LABEL[discardedValue]}.`,
         );
+        sound(
+          [1, 2, 3].includes(discardedValue)
+            ? "reveal"
+            : action.type === "swap"
+              ? "swap"
+              : "play",
+        );
       }
       if (next.winner && next.phase === "finished") {
         pushLog(`★ ${ROLE_LABEL[next.winner]} menang!`);
+        sound("win");
       } else if (next.round !== state.round) {
         pushLog(`— Ronde ${next.round} dimulai —`);
+        sound("round");
       }
       setState(next);
     } catch (e) {
       pushLog(`✖ ${(e as Error).message}`);
+      sound("error");
     }
     setPending({ kind: "idle" });
   }
@@ -171,7 +190,17 @@ export default function GameBoard() {
     setState(createInitialGameState(Math.random));
     setPending({ kind: "idle" });
     setLog([]);
+    setGameId((g) => g + 1);
   }
+
+  function toggleMute() {
+    setMutedState((m) => {
+      setMuted(!m);
+      return !m;
+    });
+  }
+
+  const dealKey = `${gameId}-${state.round}`;
 
   // ── Flag seleksi ─────────────────────────────────────────────
   const selCurrentRack =
@@ -210,7 +239,7 @@ export default function GameBoard() {
       <button
         type="button"
         onClick={() => onRackClick(role, i)}
-        className="rounded-md outline outline-2 outline-offset-2 outline-gold-light transition-transform hover:scale-105"
+        className="rounded-md ring-2 ring-gold-light ring-offset-2 ring-offset-transparent transition-transform hover:scale-105"
       >
         {inner}
       </button>
@@ -243,11 +272,22 @@ export default function GameBoard() {
         <p className="font-display text-xs uppercase tracking-[0.3em] text-gold-light">
           Giliran: {ROLE_LABEL[current]}
         </p>
-        <p className="font-display text-xs uppercase tracking-[0.25em]">
-          <span className="text-ash">Nyawa Beast </span>
-          <span className="text-blood-bright">♥ {state.beastHp}</span>
-          <span className="text-ash">/12</span>
-        </p>
+        <div className="flex items-center gap-4">
+          <p className="font-display text-xs uppercase tracking-[0.25em]">
+            <span className="text-ash">Nyawa Beast </span>
+            <span className="text-blood-bright">♥ {state.beastHp}</span>
+            <span className="text-ash">/12</span>
+          </p>
+          <button
+            type="button"
+            onClick={toggleMute}
+            aria-label={muted ? "Bunyikan suara" : "Bisukan suara"}
+            title={muted ? "Bunyikan" : "Bisukan"}
+            className="text-base text-ash transition-colors hover:text-gold-light"
+          >
+            {muted ? "🔇" : "🔊"}
+          </button>
+        </div>
       </div>
 
       <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-stretch sm:justify-center sm:gap-10">
@@ -257,10 +297,14 @@ export default function GameBoard() {
           onPick={onColorPick}
         />
 
-        <div className="grid grid-cols-5 gap-2 sm:gap-3">
+        <div key={dealKey} className="grid grid-cols-5 gap-2 sm:gap-3">
           {/* Rak Beast */}
           {state.hands.beast.map((_, i) => (
-            <div key={`b${i}`} className="flex justify-center">
+            <div
+              key={`b${i}`}
+              className="nf-deal-card flex justify-center"
+              style={{ animationDelay: `${i * 50}ms` }}
+            >
               {renderCard("beast", i)}
             </div>
           ))}
@@ -300,12 +344,19 @@ export default function GameBoard() {
                 key={`d${i}`}
                 type="button"
                 onClick={() => onDistrictClick(i)}
-                className="rounded-md outline outline-2 outline-offset-2 outline-gold-light transition-transform hover:scale-105"
+                style={{ animationDelay: `${i * 50}ms` }}
+                className="nf-deal-card rounded-md ring-2 ring-gold-light ring-offset-2 ring-offset-transparent transition-transform hover:scale-105"
               >
                 {tokens}
               </button>
             ) : (
-              <div key={`d${i}`}>{tokens}</div>
+              <div
+                key={`d${i}`}
+                className="nf-deal-card"
+                style={{ animationDelay: `${i * 50}ms` }}
+              >
+                {tokens}
+              </div>
             );
           })}
 
@@ -395,13 +446,13 @@ export default function GameBoard() {
       {/* Log aksi */}
       {log.length > 0 && (
         <ul className="w-full max-w-md space-y-1 border-t border-[color-mix(in_srgb,var(--color-gold)_14%,transparent)] pt-3 text-center">
-          {log.map((line, i) => (
+          {log.map((entry, i) => (
             <li
-              key={i}
-              className="font-body text-xs text-ash"
+              key={entry.id}
+              className="nf-log-in font-body text-xs text-ash"
               style={{ opacity: 1 - i * 0.1 }}
             >
-              {line}
+              {entry.text}
             </li>
           ))}
         </ul>

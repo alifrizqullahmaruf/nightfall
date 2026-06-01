@@ -167,6 +167,30 @@ body {
   box-shadow: 0 0 24px -10px var(--color-gold);
 }
 
+/* Animasi membagikan kartu (deal) + log masuk. */
+@keyframes nf-deal {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.nf-deal-card {
+  animation: nf-deal 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.nf-log-in {
+  animation: nf-rise 0.4s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nf-deal-card,
+  .nf-log-in {
+    animation: none;
+  }
+}
+
 /* Hairline emas dengan rhombus di tengah. */
 .nf-rule {
   display: flex;
