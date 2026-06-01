@@ -17,7 +17,7 @@ function baseState(overrides: Partial<GameState> = {}): GameState {
     hands: {
       hunter: [
         { value: 8, color: "red", revealed: false },
-        { value: 4, color: "purple", revealed: true }, // satu terbuka
+        { value: 4, color: "purple", revealed: true }, // one revealed
         { value: 7, color: "green", revealed: false },
         { value: 4, color: "green", revealed: false },
         { value: 6, color: "purple", revealed: false },
@@ -55,12 +55,12 @@ describe("viewFor (server-side hidden-info filter)", () => {
       value: 4,
       color: "purple",
       revealed: true,
-    }); // revealed → terlihat
+    }); // revealed → visible
     expect(v.hands.opponent[2]).toEqual({ hidden: true });
   });
 
   it("never leaks an unrevealed opponent card's value or color", () => {
-    const v = viewFor(baseState(), "hunter"); // opponent = beast (semua tertutup)
+    const v = viewFor(baseState(), "hunter"); // opponent = beast (all hidden)
     for (const c of v.hands.opponent) {
       expect(c).toEqual({ hidden: true });
       expect("value" in c).toBe(false);

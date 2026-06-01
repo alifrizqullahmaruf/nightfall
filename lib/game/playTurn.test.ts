@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { playTurn } from "./playTurn";
 import type { Card, Color, GameState } from "./types";
 
-const rng = () => 0; // deterministik untuk pembagian ronde baru
+const rng = () => 0; // deterministic for dealing the new round
 const card = (value: number, color: Color): Card => ({ value, color });
 
 function baseState(): GameState {
@@ -28,7 +28,7 @@ function baseState(): GameState {
       ],
       beast: [
         { value: 2, color: "yellow", revealed: false },
-        { value: 3, color: "green", revealed: false }, // slot 1 → efek 3
+        { value: 3, color: "green", revealed: false }, // slot 1 → effect 3
         { value: 7, color: "red", revealed: false },
         { value: 3, color: "purple", revealed: false },
         { value: 1, color: "green", revealed: false },
@@ -52,7 +52,7 @@ describe("playTurn", () => {
       type: "discardDrawn",
       params: { district: 0 },
     }, rng);
-    expect(s.hands.beast[0].revealed).toBe(true); // efek 1: buka kartu sendiri
+    expect(s.hands.beast[0].revealed).toBe(true); // effect 1: reveal your own card
     expect(s.discard).toEqual([{ value: 1, color: "green" }]);
     expect(s.deck).toHaveLength(2);
     expect(s.currentTurn).toBe("hunter");
@@ -64,7 +64,7 @@ describe("playTurn", () => {
       slot: 1,
       params: { district: 2 },
     }, rng);
-    // beast slot 1 (value 3 = efek 3) dibuang → buka kartu hunter di distrik 2
+    // beast slot 1 (value 3 = effect 3) is discarded → reveal hunter's card at district 2
     expect(s.hands.beast[1]).toEqual({ value: 1, color: "green", revealed: false });
     expect(s.discard).toEqual([{ value: 3, color: "green" }]);
     expect(s.hands.hunter[2].revealed).toBe(true);
@@ -123,7 +123,7 @@ describe("playTurn", () => {
       discard: sixDiscards(),
     };
     const s = playTurn(ready, "beast", { type: "discardDrawn" }, rng);
-    expect(s.round).toBe(2); // resolusi langsung → ronde baru
+    expect(s.round).toBe(2); // resolves immediately → new round
   });
 
   it("ends the round when the deck is empty at the start of a turn (PRD G4)", () => {

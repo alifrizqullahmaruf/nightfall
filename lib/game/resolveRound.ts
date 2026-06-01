@@ -1,6 +1,6 @@
-// Resolusi seluruh ronde = fungsi murni (PRD §4.7).
-// Selesaikan tiap distrik kiri→kanan; cek kondisi menang SETELAH tiap distrik
-// (bisa berhenti di tengah — PRD §4.8).
+// Resolving a whole round = pure function (PRD §4.7).
+// Resolve each district left→right; check the win condition AFTER each district
+// (it can stop mid-resolution — PRD §4.8).
 
 import { resolveDistrict, type Card, type Color, type Winner } from "./resolveDistrict";
 import { VAMPIRES_TO_WIN } from "./config";
@@ -19,12 +19,12 @@ export type ResolveRoundResult = {
   districts: District[];
   beastHp: number;
   winner: Winner | null;
-  /** Berapa distrik yang sempat diselesaikan sebelum berhenti (≤ 5). */
+  /** How many districts were resolved before stopping (≤ 5). */
   resolvedDistricts: number;
 };
 
 export function resolveRound(input: ResolveRoundInput): ResolveRoundResult {
-  // Salin agar tidak memutasi input (fungsi murni).
+  // Clone so we never mutate the input (pure function).
   const districts = input.districts.map((d) => ({ ...d }));
   let beastHp = input.beastHp;
   let winner: Winner | null = null;

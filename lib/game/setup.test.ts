@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createDeck, shuffle, createInitialGameState } from "./setup";
 import type { Card, Color } from "./resolveDistrict";
 
-// RNG deterministik (mulberry32) untuk test yang reproducible.
+// Deterministic RNG (mulberry32) for reproducible tests.
 function makeRng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -38,7 +38,7 @@ describe("shuffle", () => {
     const out = shuffle(input, makeRng(42));
     expect(out).toHaveLength(input.length);
     expect(out.map(cardKey).sort()).toEqual(snapshot.map(cardKey).sort());
-    expect(input).toEqual(snapshot); // input tidak berubah
+    expect(input).toEqual(snapshot); // input unchanged
   });
 
   it("is deterministic for a given rng seed", () => {
@@ -52,7 +52,7 @@ describe("createInitialGameState", () => {
   it("sets up a fresh round-1 state (PRD §4.4)", () => {
     const s = createInitialGameState(makeRng(1));
     expect(s.round).toBe(1);
-    expect(s.currentTurn).toBe("beast"); // Beast jalan duluan
+    expect(s.currentTurn).toBe("beast"); // Beast goes first
     expect(s.beastHp).toBe(12);
     expect(s.phase).toBe("playing");
     expect(s.winner).toBeNull();

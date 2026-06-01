@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { resolveRound } from "./resolveRound";
 import type { Card, Color } from "./resolveDistrict";
 
-// Ranking: Merah > Kuning > Ungu > Hijau (Trump = red). Sesuai contoh PRD §4.9.
+// Ranking: red > yellow > purple > green (Trump = red). Matches the PRD §4.9 example.
 const RANKING: Color[] = ["red", "yellow", "purple", "green"];
 
 const freshDistricts = () =>
@@ -43,17 +43,17 @@ describe("resolveRound", () => {
 
   it("ends immediately when Beast reaches 4 vampires mid-resolution (PRD §4.8)", () => {
     const districts = freshDistricts();
-    districts[0] = { humans: 1, vampires: 3 }; // satu kutukan lagi → menang
+    districts[0] = { humans: 1, vampires: 3 }; // one more curse → win
 
     const hunterRack: Card[] = [
-      { value: 1, color: "green" }, // D1 → Beast menang (lihat bawah)
+      { value: 1, color: "green" }, // D1 → Beast wins (see below)
       { value: 8, color: "red" },
       { value: 8, color: "red" },
       { value: 8, color: "red" },
       { value: 8, color: "red" },
     ];
     const beastRack: Card[] = [
-      { value: 5, color: "green" }, // D1 Beast 5 > Hunter 1 → Beast menang → vampire jadi 4
+      { value: 5, color: "green" }, // D1 Beast 5 > Hunter 1 → Beast wins → vampires become 4
       { value: 1, color: "green" },
       { value: 1, color: "green" },
       { value: 1, color: "green" },
@@ -70,8 +70,8 @@ describe("resolveRound", () => {
 
     expect(result.winner).toBe("beast");
     expect(result.districts[0].vampires).toBe(4);
-    expect(result.resolvedDistricts).toBe(1); // distrik sisanya tidak diselesaikan
-    expect(result.beastHp).toBe(12); // tak ada resolusi lanjutan
+    expect(result.resolvedDistricts).toBe(1); // the remaining districts are not resolved
+    expect(result.beastHp).toBe(12); // no further resolution
   });
 
   it("ends immediately when Hunter drops Beast to 0 HP mid-resolution", () => {

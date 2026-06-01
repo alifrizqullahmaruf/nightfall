@@ -1,6 +1,6 @@
-// Orkestrator giliran (PRD §4.5) — menyatukan draw → buang/tukar → efek →
-// akhir ronde → resolusi → ronde baru. Fungsi murni (RNG di-inject untuk
-// pembagian ronde baru; di server RNG asli = sumber kebenaran tunggal [T4]).
+// Turn orchestrator (PRD §4.5) — ties together draw → discard/swap → effect →
+// end of round → resolution → new round. Pure function (RNG is injected for
+// dealing the new round; on the server the real RNG is the single source of truth [T4]).
 
 import type { Card, Color, GameState, HandCard, Role } from "./types";
 import { applyEffect, type EffectAction } from "./applyEffect";
@@ -22,7 +22,7 @@ export type TurnAction =
 
 const other = (p: Role): Role => (p === "hunter" ? "beast" : "hunter");
 
-/** Bangun EffectAction dari nilai kartu yang dibuang + parameter pemain. */
+/** Build an EffectAction from the discarded card's value + the player's params. */
 function buildEffectAction(value: number, params: EffectParams = {}): EffectAction {
   switch (value) {
     case 1:
@@ -57,13 +57,13 @@ function dealRound(deck: Card[]): {
   const beast: HandCard[] = [];
   const hunter: HandCard[] = [];
   for (let i = 0; i < 5; i++) {
-    beast.push({ ...dealt[i * 2], revealed: false }); // Beast duluan
+    beast.push({ ...dealt[i * 2], revealed: false }); // Beast first
     hunter.push({ ...dealt[i * 2 + 1], revealed: false });
   }
   return { hunter, beast, remaining: deck.slice(10) };
 }
 
-/** Ronde baru: kocok ulang, bagi 5 kartu; HP, kutukan, & ranking dipertahankan. */
+/** New round: reshuffle, deal 5 cards; HP, curses, & ranking are preserved. */
 function startNewRound(state: GameState, rng: () => number): GameState {
   const { hunter, beast, remaining } = dealRound(shuffle(createDeck(), rng));
   return {
@@ -81,7 +81,7 @@ function startNewRound(state: GameState, rng: () => number): GameState {
   };
 }
 
-/** Selesaikan ronde: resolusi distrik → menang? selesai : ronde baru (atau Beast bertahan di ronde 5). */
+/** End the round: resolve districts → winner? finished : new round (or Beast survives at round 5). */
 function endRound(state: GameState, rng: () => number): GameState {
   const result = resolveRound({
     hunterRack: state.hands.hunter,
@@ -100,7 +100,7 @@ function endRound(state: GameState, rng: () => number): GameState {
     return { ...resolved, winner: result.winner, phase: "finished" };
   }
   if (state.round >= MAX_ROUNDS) {
-    return { ...resolved, winner: "beast", phase: "finished" }; // Beast bertahan (PRD §4.7)
+    return { ...resolved, winner: "beast", phase: "finished" }; // Beast survives (PRD §4.7)
   }
   return startNewRound(resolved, rng);
 }
@@ -114,7 +114,7 @@ export function playTurn(
   if (state.phase !== "playing") throw new Error("game is not in playing phase");
   if (state.currentTurn !== player) throw new Error("not your turn");
 
-  // Panggil akhir ronde (alternatif menarik kartu) — butuh ≥ 6 buangan.
+  // Call the end of the round (instead of drawing) — requires ≥ 6 in discard.
   if (action.type === "callEnd") {
     if (state.discard.length < 6) {
       throw new Error("need >= 6 cards in discard to call end of round");
@@ -127,16 +127,16 @@ export function playTurn(
     };
   }
 
-  // Deck habis di awal giliran → ronde langsung berakhir, pemain tidak beraksi (PRD G4).
+  // Deck empty at the start of a turn → the round ends now, the player does not act (PRD G4).
   if (state.deck.length === 0) {
     return endRound(state, rng);
   }
 
-  // Tarik kartu teratas.
+  // Draw the top card.
   const drawn = state.deck[0];
   const deck = state.deck.slice(1);
 
-  // Tentukan kartu yang dibuang & rak setelah aksi.
+  // Determine the discarded card & the rack after the action.
   let hands = state.hands;
   let discarded: Card;
   if (action.type === "swap") {
@@ -146,10 +146,10 @@ export function playTurn(
     hands = { ...state.hands, [player]: newHand };
     discarded = { value: removed.value, color: removed.color };
   } else {
-    discarded = drawn; // buang kartu yang baru ditarik
+    discarded = drawn; // discard the card just drawn
   }
 
-  // Kartu 8 hanya boleh dibuang jika buangan saat ini ≥ 6 (PRD §4.6).
+  // Card 8 may only be discarded when the discard pile already has ≥ 6 (PRD §4.6).
   if (discarded.value === 8 && state.discard.length < 6) {
     throw new Error("card 8 can only be discarded with >= 6 in discard pile");
   }
@@ -159,20 +159,20 @@ export function playTurn(
     deck,
     hands,
     discard: [...state.discard, discarded],
-    deckTopRevealed: false, // kartu teratas berubah karena ditarik
+    deckTopRevealed: false, // the top card changed because we drew
   };
 
   next = applyEffect(next, player, buildEffectAction(discarded.value, action.params));
 
-  // Alur pasca-efek (urutan prioritas):
+  // Post-effect flow (priority order):
   if (discarded.value === 8) {
-    return endRound(next, rng); // langsung akhiri ronde, lawan tak dapat giliran
+    return endRound(next, rng); // end the round now, the opponent gets no turn
   }
   if (next.pendingExtraTurn) {
-    return { ...next, pendingExtraTurn: false, currentTurn: player }; // efek 5
+    return { ...next, pendingExtraTurn: false, currentTurn: player }; // effect 5
   }
   if (next.calledEndBy !== null && player !== next.calledEndBy) {
-    return endRound(next, rng); // giliran terakhir lawan selesai
+    return endRound(next, rng); // the opponent's final turn is done
   }
   return { ...next, currentTurn: other(player) };
 }

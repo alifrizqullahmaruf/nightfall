@@ -1,6 +1,6 @@
-// Filter hidden-info server-side (PRD §6.2 [T3]).
-// Mengubah GameState lengkap → tampilan terbatas untuk SATU pemain, agar kartu
-// lawan & isi deck tak pernah terkirim ke klien yang tak berhak (anti-cheat).
+// Server-side hidden-info filter (PRD §6.2 [T3]).
+// Turns the full GameState → a limited view for ONE player, so the opponent's
+// cards & deck contents are never sent to a client that shouldn't see them (anti-cheat).
 
 import type {
   Card,
@@ -21,7 +21,7 @@ export type GameView = {
   round: number;
   currentTurn: Role;
   deckCount: number;
-  /** Hanya terisi jika efek 2 membuka kartu teratas. */
+  /** Only set if effect 2 revealed the top card. */
   deckTop: Card | null;
   discard: Card[];
   colorRanking: Color[];
