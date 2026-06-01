@@ -29,7 +29,7 @@ export default function RankingBoard({
           const canPick = selectable && !isTrump;
           const dot = (
             <span
-              className="h-6 w-6 rounded-full border transition-transform"
+              className="block h-6 w-6 rounded-full border transition-transform"
               style={{
                 background: SUIT[color].tint,
                 borderColor: isTrump
