@@ -70,6 +70,7 @@ function chooseBotAction(s: GameState): {
 }
 import PlayingCard from "../_components/PlayingCard";
 import RankingBoard from "../_components/RankingBoard";
+import ResolutionModal from "./ResolutionModal";
 
 const ROLE_LABEL: Record<Role, string> = {
   beast: "The Beast",
@@ -268,6 +269,11 @@ export default function GameBoard() {
     });
   }
 
+  // Dismiss the round-resolution screen and let play continue.
+  function continueResolution() {
+    setState((s) => ({ ...s, lastResolution: undefined }));
+  }
+
   const dealKey = `${gameId}-${state.round}`;
 
   function setMode(useBot: boolean) {
@@ -285,12 +291,13 @@ export default function GameBoard() {
   useEffect(() => {
     if (botRole === null) return;
     if (state.phase !== "playing") return;
+    if (state.lastResolution) return; // paused on the resolution screen
     if (state.currentTurn !== botRole) return;
     if (pending.kind !== "idle") return;
     const timer = setTimeout(() => {
       const { action, discardedValue } = chooseBotAction(state);
       commit(action, discardedValue);
-    }, 750);
+    }, 1100);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, botRole, pending]);
@@ -601,6 +608,14 @@ export default function GameBoard() {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* Round resolution screen (pauses the game until dismissed) */}
+      {state.lastResolution && (
+        <ResolutionModal
+          summary={state.lastResolution}
+          onContinue={continueResolution}
+        />
       )}
     </div>
   );

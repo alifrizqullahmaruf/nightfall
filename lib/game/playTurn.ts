@@ -2,7 +2,7 @@
 // end of round → resolution → new round. Pure function (RNG is injected for
 // dealing the new round; on the server the real RNG is the single source of truth [T4]).
 
-import type { Card, Color, GameState, HandCard, Role } from "./types";
+import type { Card, Color, GameState, HandCard, ResolutionSummary, Role } from "./types";
 import { applyEffect, type EffectAction } from "./applyEffect";
 import { resolveRound } from "./resolveRound";
 import { createDeck, shuffle } from "./setup";
@@ -96,13 +96,24 @@ function endRound(state: GameState, rng: () => number): GameState {
     beastHp: result.beastHp,
   };
 
-  if (result.winner) {
-    return { ...resolved, winner: result.winner, phase: "finished" };
+  const finalWinner =
+    result.winner ?? (state.round >= MAX_ROUNDS ? "beast" : null);
+
+  const summary: ResolutionSummary = {
+    round: state.round,
+    trump: state.colorRanking[0],
+    hpBefore: state.beastHp,
+    hpAfter: result.beastHp,
+    totalDistricts: state.districts.length,
+    results: result.breakdown,
+    finalWinner,
+  };
+
+  if (finalWinner) {
+    // Game over (a side won, or the Beast survived round 5).
+    return { ...resolved, winner: finalWinner, phase: "finished", lastResolution: summary };
   }
-  if (state.round >= MAX_ROUNDS) {
-    return { ...resolved, winner: "beast", phase: "finished" }; // Beast survives (PRD §4.7)
-  }
-  return startNewRound(resolved, rng);
+  return { ...startNewRound(resolved, rng), lastResolution: summary };
 }
 
 export function playTurn(

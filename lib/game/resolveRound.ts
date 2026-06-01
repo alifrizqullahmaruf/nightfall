@@ -7,6 +7,9 @@ import { VAMPIRES_TO_WIN } from "./config";
 
 export type District = { humans: number; vampires: number };
 
+/** Per-district outcome, for showing the resolution to players. */
+export type DistrictResult = { winner: Winner; hunter: Card; beast: Card };
+
 export type ResolveRoundInput = {
   hunterRack: Card[];
   beastRack: Card[];
@@ -21,6 +24,8 @@ export type ResolveRoundResult = {
   winner: Winner | null;
   /** How many districts were resolved before stopping (≤ 5). */
   resolvedDistricts: number;
+  /** Per-district outcomes in resolution order (length = resolvedDistricts). */
+  breakdown: DistrictResult[];
 };
 
 export function resolveRound(input: ResolveRoundInput): ResolveRoundResult {
@@ -29,6 +34,7 @@ export function resolveRound(input: ResolveRoundInput): ResolveRoundResult {
   let beastHp = input.beastHp;
   let winner: Winner | null = null;
   let resolvedDistricts = 0;
+  const breakdown: DistrictResult[] = [];
 
   for (let i = 0; i < districts.length; i++) {
     const districtWinner = resolveDistrict(
@@ -37,6 +43,11 @@ export function resolveRound(input: ResolveRoundInput): ResolveRoundResult {
       input.colorRanking,
     );
     resolvedDistricts++;
+    breakdown.push({
+      winner: districtWinner,
+      hunter: input.hunterRack[i],
+      beast: input.beastRack[i],
+    });
 
     if (districtWinner === "beast") {
       districts[i].vampires += 1;
@@ -54,5 +65,5 @@ export function resolveRound(input: ResolveRoundInput): ResolveRoundResult {
     }
   }
 
-  return { districts, beastHp, winner, resolvedDistricts };
+  return { districts, beastHp, winner, resolvedDistricts, breakdown };
 }

@@ -1,11 +1,24 @@
 // Central game state types (PRD §6.3).
 import type { Card, Color, Winner } from "./resolveDistrict";
-import type { District } from "./resolveRound";
+import type { District, DistrictResult } from "./resolveRound";
 
 export type { Card, Color, Winner } from "./resolveDistrict";
-export type { District } from "./resolveRound";
+export type { District, DistrictResult } from "./resolveRound";
 
 export type Role = "hunter" | "beast";
+
+/** Summary of the round that just resolved — used to show the resolution screen. */
+export type ResolutionSummary = {
+  round: number;
+  trump: Color;
+  hpBefore: number;
+  hpAfter: number;
+  totalDistricts: number;
+  /** Per-district outcomes in resolution order (may be < totalDistricts if it ended early). */
+  results: DistrictResult[];
+  /** Game-over winner, or null if the game continues to a new round. */
+  finalWinner: Winner | null;
+};
 
 /** A card on the rack: Card + visibility flag. `revealed` = "the opponent can also see it". */
 export type HandCard = Card & { revealed: boolean };
@@ -29,6 +42,8 @@ export type GameState = {
   deckTopRevealed: boolean;
   phase: "playing" | "resolving" | "finished";
   winner: Winner | null;
+  /** Set right after a round resolves; the UI shows it then clears it. */
+  lastResolution?: ResolutionSummary;
 };
 
 /** The Trump color is always derived from the ranking (avoids duplicate state). */

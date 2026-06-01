@@ -39,6 +39,21 @@ describe("resolveRound", () => {
     expect(result.districts[2].vampires).toBe(1);
     expect(result.winner).toBeNull();
     expect(result.resolvedDistricts).toBe(5);
+
+    // Per-district breakdown for the resolution screen.
+    expect(result.breakdown).toHaveLength(5);
+    expect(result.breakdown.map((b) => b.winner)).toEqual([
+      "hunter",
+      "beast",
+      "beast",
+      "hunter",
+      "hunter",
+    ]);
+    expect(result.breakdown[0]).toEqual({
+      winner: "hunter",
+      hunter: { value: 8, color: "red" },
+      beast: { value: 2, color: "yellow" },
+    });
   });
 
   it("ends immediately when Beast reaches 4 vampires mid-resolution (PRD §4.8)", () => {
