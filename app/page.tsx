@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HowToPlay from "./_components/HowToPlay";
 
 export default function Home() {
   return (
@@ -59,6 +60,20 @@ export default function Home() {
           Gabung Ruangan
         </Link>
       </nav>
+
+      <div
+        className="nf-reveal mt-6 flex items-center gap-5"
+        style={{ animationDelay: "820ms" }}
+      >
+        <HowToPlay />
+        <span className="text-ash/40">·</span>
+        <Link
+          href="/play"
+          className="font-display text-[0.65rem] uppercase tracking-[0.3em] text-ash transition-colors hover:text-gold-light"
+        >
+          Coba Sandbox Lokal
+        </Link>
+      </div>
 
       {/* Meta bawah */}
       <p

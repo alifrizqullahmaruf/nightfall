@@ -21,7 +21,7 @@ export default function PlayingCard({
   isTrump?: boolean;
 }) {
   const base =
-    "relative aspect-[5/7] w-16 select-none rounded-md border sm:w-20";
+    "relative aspect-[5/7] w-16 select-none rounded-md border transition-transform duration-300 hover:-translate-y-1 sm:w-20";
 
   if (faceDown) {
     return (

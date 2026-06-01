@@ -1,5 +1,6 @@
 import Link from "next/link";
 import GameBoardClient from "./GameBoardClient";
+import HowToPlay from "../_components/HowToPlay";
 
 export default function PlayPage() {
   return (
@@ -15,12 +16,16 @@ export default function PlayPage() {
 
       <GameBoardClient />
 
-      <Link
-        href="/"
-        className="font-display text-[0.65rem] uppercase tracking-[0.3em] text-ash transition-colors hover:text-gold-light"
-      >
-        ← Kembali
-      </Link>
+      <div className="flex items-center gap-5">
+        <Link
+          href="/"
+          className="font-display text-[0.65rem] uppercase tracking-[0.3em] text-ash transition-colors hover:text-gold-light"
+        >
+          ← Kembali
+        </Link>
+        <span className="text-ash/40">·</span>
+        <HowToPlay />
+      </div>
     </main>
   );
 }
