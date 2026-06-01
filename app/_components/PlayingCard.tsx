@@ -9,6 +9,18 @@ const SUIT: Record<Color, { tint: string; symbol: string; label: string }> = {
 
 const GOLD_FAINT = "color-mix(in srgb, var(--color-gold) 16%, transparent)";
 
+// Short effect text per value, shown as a hover tooltip (PRD §4.6).
+const EFFECT_TIP: Record<number, string> = {
+  1: "Reveal your card",
+  2: "Reveal deck top",
+  3: "Reveal opponent card",
+  4: "Swap your 2 cards",
+  5: "Take another turn",
+  6: "Swap with opponent",
+  7: "Swap Trump token",
+  8: "End round (≥6 discard)",
+};
+
 const BASE =
   "relative aspect-[5/7] w-16 select-none overflow-hidden rounded-md border transition-transform duration-300 hover:-translate-y-1 sm:w-20";
 
@@ -59,6 +71,7 @@ export default function PlayingCard({
           : undefined,
       }}
       aria-label={`${value} ${suit.label}${isTrump ? " (Trump)" : ""}`}
+      title={`${value} ${suit.label} — ${EFFECT_TIP[value]}`}
     >
       <span className="absolute left-1.5 top-1 text-lg font-bold leading-none">
         {value}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import GameBoardClient from "./GameBoardClient";
 import HowToPlay from "../_components/HowToPlay";
+import EffectsLegend from "../_components/EffectsLegend";
 
 export default function PlayPage() {
   return (
@@ -15,6 +16,8 @@ export default function PlayPage() {
       </header>
 
       <GameBoardClient />
+
+      <EffectsLegend />
 
       <div className="flex items-center gap-5">
         <Link
