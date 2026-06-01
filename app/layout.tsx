@@ -15,9 +15,9 @@ const garamond = EB_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Nightfall — Duel Kartu Taktis",
+  title: "Nightfall — Tactical Card Duel",
   description:
-    "Duel kartu strategi 2 pemain — buru atau bertahan sebelum fajar tiba. Pemburu vs Sang Pemangsa.",
+    "A 2-player tactical card duel — hunt or survive before dawn. The Hunter vs The Beast.",
 };
 
 export default function RootLayout({
@@ -27,7 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="id"
+      lang="en"
       className={`${cinzel.variable} ${garamond.variable} h-full antialiased`}
     >
       <body className="relative min-h-full">

@@ -7,10 +7,10 @@ export default function PlayPage() {
     <main className="flex min-h-screen flex-col items-center justify-center gap-10 px-5 py-16">
       <header className="text-center">
         <p className="font-display text-[0.65rem] uppercase tracking-[0.45em] text-ash">
-          Sandbox Lokal · Hot-seat
+          Local Sandbox · Hot-seat
         </p>
         <h1 className="mt-3 font-display text-3xl font-bold uppercase tracking-[0.18em] text-parchment sm:text-4xl">
-          Papan Kota
+          The City Board
         </h1>
       </header>
 
@@ -21,7 +21,7 @@ export default function PlayPage() {
           href="/"
           className="font-display text-[0.65rem] uppercase tracking-[0.3em] text-ash transition-colors hover:text-gold-light"
         >
-          ← Kembali
+          ← Back
         </Link>
         <span className="text-ash/40">·</span>
         <HowToPlay />

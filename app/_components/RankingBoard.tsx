@@ -1,20 +1,20 @@
 import type { Color } from "@/lib/game/types";
 
 const SUIT: Record<Color, { tint: string; label: string }> = {
-  red: { tint: "var(--color-suit-red)", label: "Marun" },
-  green: { tint: "var(--color-suit-green)", label: "Lumut" },
-  purple: { tint: "var(--color-suit-purple)", label: "Anggur" },
+  red: { tint: "var(--color-suit-red)", label: "Maroon" },
+  green: { tint: "var(--color-suit-green)", label: "Moss" },
+  purple: { tint: "var(--color-suit-purple)", label: "Wine" },
   yellow: { tint: "var(--color-suit-yellow)", label: "Amber" },
 };
 
-/** Color Ranking Board: slot teratas = Trump (PRD §4.3). */
+/** Color Ranking Board: top slot = Trump (PRD §4.3). */
 export default function RankingBoard({
   ranking,
   selectable = false,
   onPick,
 }: {
   ranking: Color[];
-  /** Untuk efek 7: token non-Trump bisa diklik jadi Trump baru. */
+  /** For effect 7: a non-Trump token can be clicked to become the new Trump. */
   selectable?: boolean;
   onPick?: (color: Color) => void;
 }) {
@@ -59,7 +59,7 @@ export default function RankingBoard({
                   type="button"
                   onClick={() => onPick?.(color)}
                   className="hover:scale-110"
-                  aria-label={`Jadikan ${SUIT[color].label} Trump`}
+                  aria-label={`Make ${SUIT[color].label} Trump`}
                 >
                   {dot}
                 </button>

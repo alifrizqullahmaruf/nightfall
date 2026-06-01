@@ -8,7 +8,7 @@ import type { Card, Color, GameState, Role } from "@/lib/game/types";
 
 const other = (p: Role): Role => (p === "hunter" ? "beast" : "hunter");
 
-// ── Bot sederhana: pilih aksi legal (acak, cukup untuk preview) ──────────
+// ── Simple bot: pick a legal action (random, enough for a preview) ──────
 function botParamsFor(s: GameState, value: number): EffectParams {
   const rand = (n: number) => Math.floor(Math.random() * n);
   switch (value) {
@@ -72,19 +72,19 @@ import PlayingCard from "../_components/PlayingCard";
 import RankingBoard from "../_components/RankingBoard";
 
 const ROLE_LABEL: Record<Role, string> = {
-  beast: "Sang Pemangsa",
-  hunter: "Pemburu",
+  beast: "The Beast",
+  hunter: "The Hunter",
 };
 
 const EFFECT_LABEL: Record<number, string> = {
-  1: "buka kartumu ke lawan",
-  2: "buka kartu teratas deck",
-  3: "buka kartu lawan",
-  4: "tukar 2 kartumu",
-  5: "main 1 giliran lagi",
-  6: "tukar dengan lawan",
-  7: "tukar token Trump",
-  8: "akhiri ronde",
+  1: "reveal your card to the opponent",
+  2: "reveal the top deck card",
+  3: "reveal an opponent card",
+  4: "swap two of your cards",
+  5: "take another turn",
+  6: "swap with the opponent",
+  7: "swap the Trump token",
+  8: "end the round",
 };
 
 type Need =
@@ -124,11 +124,11 @@ type Pending =
     };
 
 const HINTS: Record<Exclude<Need, "none">, string> = {
-  ownDistrict: "Pilih kartumu yang akan dibuka ke lawan.",
-  oppDistrict: "Pilih kartu lawan yang akan dibuka.",
-  twoOwn: "Pilih kartu pertamamu untuk ditukar posisinya.",
-  district: "Pilih distrik untuk menukar kartumu dengan kartu lawan di sana.",
-  color: "Pilih warna untuk dijadikan Trump baru.",
+  ownDistrict: "Pick your card to reveal to the opponent.",
+  oppDistrict: "Pick the opponent's card to reveal.",
+  twoOwn: "Pick your first card to swap positions.",
+  district: "Pick a district to swap your card with the opponent's there.",
+  color: "Pick a color to become the new Trump.",
 };
 
 export default function GameBoard() {
@@ -144,7 +144,7 @@ export default function GameBoard() {
   const logId = useRef(0);
 
   const current = state.currentTurn;
-  // Perspektif kartu: lawan-bot → selalu sisi manusia; hot-seat → pemain giliran.
+  // Card perspective: vs-bot → always the human's side; hot-seat → the player whose turn it is.
   const viewer = botRole ? humanRole : current;
   const botThinking = botRole !== null && current === botRole;
   const trump = state.colorRanking[0];
@@ -165,11 +165,11 @@ export default function GameBoard() {
     try {
       const next = playTurn(state, actor, action, Math.random);
       if (action.type === "callEnd") {
-        pushLog(`${ROLE_LABEL[actor]}: memanggil akhir ronde.`);
+        pushLog(`${ROLE_LABEL[actor]}: called the end of the round.`);
         sound("play");
       } else if (discardedValue !== null) {
         pushLog(
-          `${ROLE_LABEL[actor]}: buang ${discardedValue} → ${EFFECT_LABEL[discardedValue]}.`,
+          `${ROLE_LABEL[actor]}: discarded ${discardedValue} → ${EFFECT_LABEL[discardedValue]}.`,
         );
         sound(
           [1, 2, 3].includes(discardedValue)
@@ -180,10 +180,10 @@ export default function GameBoard() {
         );
       }
       if (next.winner && next.phase === "finished") {
-        pushLog(`★ ${ROLE_LABEL[next.winner]} menang!`);
+        pushLog(`★ ${ROLE_LABEL[next.winner]} wins!`);
         sound("win");
       } else if (next.round !== state.round) {
-        pushLog(`— Ronde ${next.round} dimulai —`);
+        pushLog(`— Round ${next.round} begins —`);
         sound("round");
       }
       setState(next);
@@ -194,7 +194,7 @@ export default function GameBoard() {
     setPending({ kind: "idle" });
   }
 
-  // ── Aksi utama ───────────────────────────────────────────────
+  // ── Main actions ──────────────────────────────────────────────
   function onBuang() {
     if (state.deck.length === 0) {
       commit({ type: "discardDrawn" }, null);
@@ -225,7 +225,7 @@ export default function GameBoard() {
     commit({ ...base, params } as TurnAction, pending.value);
   }
 
-  // ── Klik elemen papan saat menyasar target ───────────────────
+  // ── Clicking board elements while targeting ──────────────────
   function onRackClick(role: Role, i: number) {
     if (pending.kind === "swapSlot") {
       if (role === current) onPickSlot(i);
@@ -281,7 +281,7 @@ export default function GameBoard() {
     newGame();
   }
 
-  // Bot otomatis bergerak saat gilirannya.
+  // The bot moves automatically on its turn.
   useEffect(() => {
     if (botRole === null) return;
     if (state.phase !== "playing") return;
@@ -295,7 +295,7 @@ export default function GameBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, botRole, pending]);
 
-  // ── Flag seleksi ─────────────────────────────────────────────
+  // ── Selection flags ──────────────────────────────────────────
   const selCurrentRack =
     pending.kind === "swapSlot" ||
     (pending.kind === "target" &&
@@ -306,10 +306,10 @@ export default function GameBoard() {
 
   const hint =
     pending.kind === "swapSlot"
-      ? "Pilih slot rak-mu untuk ditukar dengan kartu yang ditarik."
+      ? "Pick a slot on your rack to swap with the drawn card."
       : pending.kind === "target"
         ? pending.need === "twoOwn" && pending.firstDistrict !== undefined
-          ? "Pilih kartu kedua untuk ditukar posisinya."
+          ? "Pick your second card to swap positions."
           : HINTS[pending.need as Exclude<Need, "none">]
         : null;
 
@@ -348,13 +348,13 @@ export default function GameBoard() {
 
   return (
     <div className="relative flex w-full max-w-5xl flex-col items-center gap-6">
-      {/* Mode lawan */}
+      {/* Opponent mode */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
-          Lawan
+          Opponent
         </span>
         <button type="button" className={pill(!botRole)} onClick={() => setMode(false)}>
-          Manusia
+          Human
         </button>
         <button type="button" className={pill(!!botRole)} onClick={() => setMode(true)}>
           Bot
@@ -362,21 +362,21 @@ export default function GameBoard() {
         {botRole && (
           <>
             <span className="ml-3 font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
-              Main sebagai
+              Play as
             </span>
             <button
               type="button"
               className={pill(humanRole === "beast")}
               onClick={() => chooseSide("beast")}
             >
-              Sang Pemangsa
+              The Beast
             </button>
             <button
               type="button"
               className={pill(humanRole === "hunter")}
               onClick={() => chooseSide("hunter")}
             >
-              Pemburu
+              The Hunter
             </button>
           </>
         )}
@@ -386,7 +386,7 @@ export default function GameBoard() {
       <div className="flex w-full flex-wrap items-center justify-between gap-4 border-y border-[color-mix(in_srgb,var(--color-gold)_18%,transparent)] py-3">
         <div className="flex items-center gap-2">
           <span className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-            Ronde
+            Round
           </span>
           {Array.from({ length: 5 }, (_, i) => (
             <span
@@ -404,11 +404,11 @@ export default function GameBoard() {
           ))}
         </div>
         <p className="font-display text-xs uppercase tracking-[0.3em] text-gold-light">
-          Giliran: {ROLE_LABEL[current]}
+          Turn: {ROLE_LABEL[current]}
         </p>
         <div className="flex items-center gap-4">
           <p className="font-display text-xs uppercase tracking-[0.25em]">
-            <span className="text-ash">Nyawa Beast </span>
+            <span className="text-ash">Beast HP </span>
             <span key={state.beastHp} className="nf-hp-flash text-blood-bright">
               ♥ {state.beastHp}
             </span>
@@ -417,8 +417,8 @@ export default function GameBoard() {
           <button
             type="button"
             onClick={toggleMute}
-            aria-label={muted ? "Bunyikan suara" : "Bisukan suara"}
-            title={muted ? "Bunyikan" : "Bisukan"}
+            aria-label={muted ? "Unmute" : "Mute"}
+            title={muted ? "Unmute" : "Mute"}
             className="text-base text-ash transition-colors hover:text-gold-light"
           >
             {muted ? "🔇" : "🔊"}
@@ -434,7 +434,7 @@ export default function GameBoard() {
         />
 
         <div key={dealKey} className="grid grid-cols-5 gap-2 sm:gap-3">
-          {/* Rak Beast */}
+          {/* Beast rack */}
           {state.hands.beast.map((_, i) => (
             <div
               key={`b${i}`}
@@ -445,7 +445,7 @@ export default function GameBoard() {
             </div>
           ))}
 
-          {/* Penduduk per distrik */}
+          {/* Residents per district */}
           {state.districts.map((d, i) => {
             const tokens = (
               <div className="flex flex-col items-center gap-1 py-2">
@@ -455,7 +455,7 @@ export default function GameBoard() {
                     return (
                       <span
                         key={k}
-                        title={cursed ? "Terkutuk" : "Manusia"}
+                        title={cursed ? "Cursed" : "Human"}
                         className="h-3 w-3 rounded-full border"
                         style={{
                           background: cursed
@@ -471,7 +471,7 @@ export default function GameBoard() {
                   })}
                 </div>
                 <span className="font-display text-[0.55rem] uppercase tracking-[0.2em] text-ash">
-                  Distrik {i + 1}
+                  District {i + 1}
                 </span>
               </div>
             );
@@ -496,7 +496,7 @@ export default function GameBoard() {
             );
           })}
 
-          {/* Rak Hunter */}
+          {/* Hunter rack */}
           {state.hands.hunter.map((_, i) => (
             <div key={`h${i}`} className="flex justify-center">
               {renderCard("hunter", i)}
@@ -505,23 +505,23 @@ export default function GameBoard() {
         </div>
       </div>
 
-      {/* Panel aksi */}
+      {/* Action panel */}
       {finished ? (
         <div className="flex flex-col items-center gap-4 border border-[color-mix(in_srgb,var(--color-blood)_50%,transparent)] bg-[color-mix(in_srgb,var(--color-blood)_10%,transparent)] px-10 py-6 text-center">
           <p className="font-display text-lg uppercase tracking-[0.3em] text-parchment">
-            {state.winner ? `${ROLE_LABEL[state.winner]} Menang` : "Selesai"}
+            {state.winner ? `${ROLE_LABEL[state.winner]} Wins` : "Finished"}
           </p>
           <button type="button" onClick={newGame} className="nf-btn nf-btn-primary px-7! py-2.5!">
-            Main Lagi
+            Play Again
           </button>
         </div>
       ) : botThinking ? (
         <div className="flex flex-col items-center gap-3 py-4">
           <p className="nf-log-in font-body text-sm italic text-gold-light">
-            {ROLE_LABEL[current]} (bot) sedang berpikir…
+            {ROLE_LABEL[current]} (bot) is thinking…
           </p>
           <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-            Deck: {state.deck.length} · Buangan: {state.discard.length}
+            Deck: {state.deck.length} · Discard: {state.discard.length}
           </p>
         </div>
       ) : (
@@ -534,13 +534,13 @@ export default function GameBoard() {
                 onClick={() => setPending({ kind: "idle" })}
                 className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash hover:text-parchment"
               >
-                Batal
+                Cancel
               </button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-center gap-4">
               <span className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-                Ditarik
+                Drawn
               </span>
               {drawn ? (
                 <PlayingCard
@@ -549,12 +549,12 @@ export default function GameBoard() {
                   isTrump={drawn.color === trump}
                 />
               ) : (
-                <span className="font-body text-sm italic text-ash">Deck habis</span>
+                <span className="font-body text-sm italic text-ash">Deck empty</span>
               )}
               <div className="flex flex-col gap-2">
                 {state.deck.length === 0 ? (
                   <button type="button" onClick={onBuang} className="nf-btn nf-btn-primary px-6! py-2! text-[0.65rem]!">
-                    Selesaikan Ronde
+                    Resolve Round
                   </button>
                 ) : (
                   <>
@@ -564,10 +564,10 @@ export default function GameBoard() {
                       disabled={drawn.value === 8 && state.discard.length < 6}
                       className="nf-btn nf-btn-primary px-6! py-2! text-[0.65rem]! disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Buang &amp; Picu
+                      Discard &amp; Trigger
                     </button>
                     <button type="button" onClick={onTukar} className="nf-btn nf-btn-ghost px-6! py-2! text-[0.65rem]!">
-                      Tukar ke Slot
+                      Swap into Slot
                     </button>
                   </>
                 )}
@@ -577,18 +577,18 @@ export default function GameBoard() {
                   disabled={!canCallEnd}
                   className="nf-btn nf-btn-ghost px-6! py-2! text-[0.65rem]! disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Akhiri Ronde
+                  Call End
                 </button>
               </div>
             </div>
           )}
           <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-            Deck: {state.deck.length} · Buangan: {state.discard.length}
+            Deck: {state.deck.length} · Discard: {state.discard.length}
           </p>
         </div>
       )}
 
-      {/* Log aksi */}
+      {/* Action log */}
       {log.length > 0 && (
         <ul className="w-full max-w-md space-y-1 border-t border-[color-mix(in_srgb,var(--color-gold)_14%,transparent)] pt-3 text-center">
           {log.map((entry, i) => (

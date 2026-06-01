@@ -4,7 +4,7 @@ import HowToPlay from "./_components/HowToPlay";
 export default function Home() {
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-20 text-center">
-      {/* Bingkai hairline emas */}
+      {/* Gold hairline frame */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-4 border border-[color-mix(in_srgb,var(--color-gold)_14%,transparent)] sm:inset-6"
@@ -15,10 +15,10 @@ export default function Home() {
         className="nf-reveal font-display text-[0.7rem] font-medium uppercase tracking-[0.5em] text-ash"
         style={{ animationDelay: "120ms" }}
       >
-        Duel Kartu Taktis · 2 Pemain
+        Tactical Card Duel · 2 Players
       </p>
 
-      {/* Judul */}
+      {/* Title */}
       <h1
         className="nf-reveal mt-7 font-display text-6xl font-black uppercase tracking-[0.16em] text-parchment sm:text-8xl"
         style={{ animationDelay: "240ms", animation: "nf-rise 0.9s cubic-bezier(0.2,0.7,0.2,1) 240ms forwards, nf-ember 6s ease-in-out 1.4s infinite" }}
@@ -26,7 +26,7 @@ export default function Home() {
         Nightfall
       </h1>
 
-      {/* Ornamen + peran */}
+      {/* Ornament + roles */}
       <div
         className="nf-reveal mt-8 flex flex-col items-center gap-4"
         style={{ animationDelay: "420ms" }}
@@ -35,7 +35,7 @@ export default function Home() {
           <span className="rotate-45 text-xs text-gold">◆</span>
         </div>
         <p className="font-display text-sm uppercase tracking-[0.35em] text-gold-light">
-          Pemburu <span className="text-blood-bright">vs</span> Sang Pemangsa
+          The Hunter <span className="text-blood-bright">vs</span> The Beast
         </p>
       </div>
 
@@ -44,20 +44,20 @@ export default function Home() {
         className="nf-reveal mt-9 max-w-md text-balance font-body text-lg italic leading-relaxed text-ash"
         style={{ animationDelay: "560ms" }}
       >
-        “Buru sang pemangsa, atau kuasai kota sebelum fajar tiba. Baca lawanmu,
-        atur posisi, dan tentukan nasib kota dalam lima ronde.”
+        “Hunt the beast, or seize the city before dawn. Read your opponent,
+        position your cards, and decide the city&apos;s fate across five rounds.”
       </p>
 
-      {/* Aksi (F1) */}
+      {/* Actions (F1) */}
       <nav
         className="nf-reveal mt-12 flex flex-col items-center gap-4 sm:flex-row"
         style={{ animationDelay: "720ms" }}
       >
         <Link href="/create" className="nf-btn nf-btn-primary">
-          Buat Ruangan
+          Create Room
         </Link>
         <Link href="/join" className="nf-btn nf-btn-ghost">
-          Gabung Ruangan
+          Join Room
         </Link>
       </nav>
 
@@ -71,16 +71,16 @@ export default function Home() {
           href="/play"
           className="font-display text-[0.65rem] uppercase tracking-[0.3em] text-ash transition-colors hover:text-gold-light"
         >
-          Coba Sandbox Lokal
+          Try Local Sandbox
         </Link>
       </div>
 
-      {/* Meta bawah */}
+      {/* Bottom meta */}
       <p
         className="nf-reveal absolute bottom-10 font-display text-[0.65rem] uppercase tracking-[0.4em] text-ash/70"
         style={{ animationDelay: "900ms" }}
       >
-        5 Ronde · 12 Nyawa · Sebelum Fajar
+        5 Rounds · 12 Lives · Before Dawn
       </p>
     </main>
   );

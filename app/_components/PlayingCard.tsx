@@ -1,9 +1,9 @@
 import type { Color } from "@/lib/game/types";
 
 const SUIT: Record<Color, { tint: string; symbol: string; label: string }> = {
-  red: { tint: "var(--color-suit-red)", symbol: "✠", label: "Marun" },
-  green: { tint: "var(--color-suit-green)", symbol: "❦", label: "Lumut" },
-  purple: { tint: "var(--color-suit-purple)", symbol: "☙", label: "Anggur" },
+  red: { tint: "var(--color-suit-red)", symbol: "✠", label: "Maroon" },
+  green: { tint: "var(--color-suit-green)", symbol: "❦", label: "Moss" },
+  purple: { tint: "var(--color-suit-purple)", symbol: "☙", label: "Wine" },
   yellow: { tint: "var(--color-suit-yellow)", symbol: "✶", label: "Amber" },
 };
 
@@ -25,13 +25,13 @@ export default function PlayingCard({
   faceDown?: boolean;
   isTrump?: boolean;
 }) {
-  // Tertutup: muka depan TIDAK dirender — nilai/warna tak pernah masuk DOM.
+  // Face-down: the front is NOT rendered — value/color never enter the DOM.
   if (faceDown) {
     return (
       <div
         className={`${BASE} bg-crypt`}
         style={{ borderColor: GOLD_FAINT }}
-        aria-label="Kartu tertutup"
+        aria-label="Face-down card"
       >
         <div
           className="absolute inset-1.5 rounded-sm border"
@@ -76,7 +76,7 @@ export default function PlayingCard({
       )}
       {revealed && (
         <span className="absolute inset-x-0 bottom-0 bg-[color-mix(in_srgb,var(--color-blood)_55%,transparent)] text-center text-[0.5rem] uppercase tracking-[0.2em] text-parchment">
-          terbuka
+          shown
         </span>
       )}
     </div>

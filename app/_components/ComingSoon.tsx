@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Placeholder gotik untuk route yang belum dibangun (Fase 2). */
+/** Gothic placeholder for routes not yet built (Phase 2). */
 export default function ComingSoon({
   eyebrow,
   title,
@@ -26,14 +26,14 @@ export default function ComingSoon({
         className="nf-reveal mt-8 max-w-sm font-body text-lg italic text-ash"
         style={{ animationDelay: "240ms" }}
       >
-        Bagian ini sedang dibangun. Fajar belum tiba.
+        This part is under construction. Dawn has not yet come.
       </p>
       <Link
         href="/"
         className="nf-btn nf-btn-ghost nf-reveal mt-10"
         style={{ animationDelay: "360ms" }}
       >
-        Kembali
+        Back
       </Link>
     </main>
   );
