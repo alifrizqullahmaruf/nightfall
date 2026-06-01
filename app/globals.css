@@ -12,6 +12,12 @@
   --color-parchment: #e8ddc7; /* teks utama */
   --color-ash: #8d8278; /* teks redup */
 
+  /* 4 warna kartu — versi muram (PRD §3) */
+  --color-suit-red: #7c1f1f; /* merah marun */
+  --color-suit-green: #4a5a32; /* hijau lumut */
+  --color-suit-purple: #54304f; /* ungu anggur */
+  --color-suit-yellow: #9c6b1e; /* kuning amber tua */
+
   --font-display: var(--font-cinzel);
   --font-body: var(--font-garamond);
 }
