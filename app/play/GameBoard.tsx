@@ -441,14 +441,14 @@ export default function GameBoard() {
         />
 
         <div key={dealKey} className="grid grid-cols-5 gap-2 sm:gap-3">
-          {/* Beast rack */}
-          {state.hands.beast.map((_, i) => (
+          {/* Opponent's rack (top) */}
+          {state.hands[other(viewer)].map((_, i) => (
             <div
-              key={`b${i}`}
+              key={`t${i}`}
               className="nf-deal-card flex justify-center"
               style={{ animationDelay: `${i * 50}ms` }}
             >
-              {renderCard("beast", i)}
+              {renderCard(other(viewer), i)}
             </div>
           ))}
 
@@ -503,10 +503,14 @@ export default function GameBoard() {
             );
           })}
 
-          {/* Hunter rack */}
-          {state.hands.hunter.map((_, i) => (
-            <div key={`h${i}`} className="flex justify-center">
-              {renderCard("hunter", i)}
+          {/* Your rack (bottom) */}
+          {state.hands[viewer].map((_, i) => (
+            <div
+              key={`b${i}`}
+              className="nf-deal-card flex justify-center"
+              style={{ animationDelay: `${i * 50}ms` }}
+            >
+              {renderCard(viewer, i)}
             </div>
           ))}
         </div>
