@@ -1,26 +1,185 @@
 @import "tailwindcss";
 
+/* ── Design system gotik (PRD §3) ─────────────────────────────── */
+@theme {
+  --color-ink: #0d0b0f; /* near-black dasar */
+  --color-charcoal: #1a1620; /* charcoal sekunder */
+  --color-crypt: #120e16; /* panel gelap */
+  --color-blood: #8b0000; /* merah darah */
+  --color-blood-bright: #b3121b; /* merah menyala (hover/glow) */
+  --color-gold: #b8860b; /* emas tua */
+  --color-gold-light: #d8b45a; /* emas terang */
+  --color-parchment: #e8ddc7; /* teks utama */
+  --color-ash: #8d8278; /* teks redup */
+
+  --font-display: var(--font-cinzel);
+  --font-body: var(--font-garamond);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-ink);
+  color: var(--color-parchment);
+  font-family: var(--font-body), Georgia, "Times New Roman", serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+::selection {
+  background: color-mix(in srgb, var(--color-blood) 70%, black);
+  color: var(--color-parchment);
+}
+
+/* Kabut gotik berlapis + cahaya darah dari bawah, blood-moon redup di atas. */
+.nf-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(
+      60rem 40rem at 50% 118%,
+      color-mix(in srgb, var(--color-blood) 30%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40rem 40rem at 50% -10%,
+      color-mix(in srgb, var(--color-blood) 12%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(120% 120% at 50% 40%, var(--color-charcoal), var(--color-ink) 70%);
+}
+
+/* Kabut tipis yang menyibak perlahan (animasi "berat"). */
+.nf-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    color-mix(in srgb, var(--color-charcoal) 90%, transparent),
+    transparent 60%
+  );
+  opacity: 0.5;
+  animation: nf-fog 26s ease-in-out infinite alternate;
+}
+
+/* Grain perkamen via noise SVG. */
+.nf-grain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes nf-fog {
+  from {
+    transform: translate3d(-3%, 1%, 0) scale(1.05);
+  }
+  to {
+    transform: translate3d(3%, -2%, 0) scale(1.15);
+  }
+}
+
+@keyframes nf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Kedip glow merah lembut (untuk judul / elemen Trump). */
+@keyframes nf-ember {
+  0%,
+  100% {
+    text-shadow: 0 0 18px color-mix(in srgb, var(--color-blood) 55%, transparent);
+  }
+  50% {
+    text-shadow: 0 0 34px color-mix(in srgb, var(--color-blood-bright) 70%, transparent);
+  }
+}
+
+.nf-reveal {
+  opacity: 0;
+  animation: nf-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-atmosphere::before,
+  .nf-reveal {
+    animation: none;
+  }
+  .nf-reveal {
+    opacity: 1;
+  }
+}
+
+/* ── Komponen ──────────────────────────────────────────────────── */
+.nf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1rem 2.5rem;
+  font-family: var(--font-display), serif;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.26em;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.nf-btn-primary {
+  color: var(--color-gold-light);
+  border-color: color-mix(in srgb, var(--color-blood) 65%, transparent);
+  background: color-mix(in srgb, var(--color-blood) 16%, transparent);
+}
+.nf-btn-primary:hover {
+  color: var(--color-parchment);
+  border-color: var(--color-blood-bright);
+  background: color-mix(in srgb, var(--color-blood) 32%, transparent);
+  box-shadow: 0 0 34px -6px var(--color-blood);
+}
+
+.nf-btn-ghost {
+  color: var(--color-parchment);
+  border-color: color-mix(in srgb, var(--color-gold) 38%, transparent);
+}
+.nf-btn-ghost:hover {
+  color: var(--color-gold-light);
+  border-color: var(--color-gold);
+  box-shadow: 0 0 24px -10px var(--color-gold);
+}
+
+/* Hairline emas dengan rhombus di tengah. */
+.nf-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+.nf-rule::before,
+.nf-rule::after {
+  content: "";
+  height: 1px;
+  width: clamp(2rem, 16vw, 7rem);
+  background: linear-gradient(
+    to var(--nf-dir, right),
+    transparent,
+    color-mix(in srgb, var(--color-gold) 60%, transparent)
+  );
+}
+.nf-rule::after {
+  --nf-dir: left;
+}
+
