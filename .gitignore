@@ -22,7 +22,19 @@
 
 # misc
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.pem
+
+# editors / IDE
+.vscode/
+.idea/
+*.swp
+
+# local agent / tooling config
+.claude/
+CLAUDE.md
+AGENTS.md
 
 # debug
 npm-debug.log*

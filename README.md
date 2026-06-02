@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nightfall
 
-## Getting Started
+> A two-player tactical card duel for the browser — **The Hunter** vs **The Beast**. Hunt the beast, or seize the city before dawn.
 
-First, run the development server:
+Nightfall is a turn-based card game of hidden information and bluff. Each player arranges five cards across the city's five districts, triggers a hidden effect every turn, and manipulates the **Trump** colour to win districts when the round resolves. Easy to learn, hard to master — the city's fate is decided over five rounds.
+
+The project pairs a **fully unit-tested, framework-agnostic rules engine** with a hand-crafted gothic interface.
+
+---
+
+## Features
+
+- **Complete rules engine** — all 8 card effects, district resolution, and win conditions implemented as **pure functions** and covered by unit tests.
+- **Local hot-seat** — two players on one screen, with true hidden information (your opponent's cards stay face-down).
+- **Single-player vs a bot** — preview a full game solo.
+- **Round-resolution screen** — a district-by-district breakdown after each round (which card won, HP lost, curses gained) so nothing happens "off-screen".
+- **Crafted presentation** — gothic design system, card dealing/HP animations, synthesized sound effects, an action log, and an always-visible card-effect reference.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js 16 (App Router), React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS v4 |
+| Testing | Vitest |
+| Hosting | Vercel (frontend) |
+
+## How the game works
+
+- **The Hunter** wins by draining the Beast's 12 HP.
+- **The Beast** wins by cursing 4 residents in a single district, **or** by surviving until the end of round 5.
+- On your turn, draw a card, then either **discard** it (trigger its effect) or **swap** it into your rack (discard the old card and trigger *its* effect).
+- The top colour on the Ranking Board is **Trump** — a Trump card wins its district whatever its value. Otherwise the higher value wins; ties break by the higher colour.
+
+See the in-app **How to Play** modal for the full rules and the 8 card effects.
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+
+npm run dev      # start the dev server -> http://localhost:3000
+npm test         # run the rules-engine unit tests
+npm run build    # production build
+npm run lint     # lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) and try the local sandbox at `/play` (play hot-seat or against the bot).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+lib/game/             Pure rules engine (no UI / framework dependencies)
+  setup.ts            deck creation, shuffling, initial state
+  resolveDistrict.ts  single-district comparison (trump, tie-breaks)
+  resolveRound.ts     full-round resolution + win checks
+  applyEffect.ts      the 8 card effects (pure reducer)
+  playTurn.ts         turn orchestration (draw / discard / swap / round end)
+  view.ts             server-side hidden-information filter
+  *.test.ts           unit tests
 
-## Learn More
+app/                  Next.js App Router UI
+  page.tsx            landing page
+  play/               the game board (board, action panel, resolution screen)
+  _components/        shared UI (cards, ranking board, modals, legend)
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Architecture
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The entire rule set lives in `lib/game/` as **pure functions** with no dependency on the UI or framework, validated by unit tests. The interface simply calls the engine.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Because the engine is pure and self-contained, the same code is designed to run **server-side** for online play — enabling authoritative move validation and per-player hidden-information filtering (`view.ts`) without duplicating any game logic.
 
-## Deploy on Vercel
+## Roadmap
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Online two-player rooms with real-time sync and a shareable room code / QR.
+- Match history and additional polish (particles, richer animations).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Credits
+
+Game mechanics are adapted from the card-game tradition (inspired by *Dracula vs Van Helsing*); **all names, artwork, and text are original**. Card-effect icons use original glyphs.
+
+## License
+
+MIT — see `LICENSE` (to be added).
