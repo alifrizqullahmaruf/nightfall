@@ -22,7 +22,7 @@ const EFFECT_TIP: Record<number, string> = {
 };
 
 const BASE =
-  "relative aspect-[5/7] w-16 select-none overflow-hidden rounded-md border transition-transform duration-300 hover:-translate-y-1 sm:w-20";
+  "relative aspect-5/7 w-16 select-none overflow-hidden rounded-md border transition-transform duration-300 hover:-translate-y-1 sm:w-20";
 
 export default function PlayingCard({
   value,

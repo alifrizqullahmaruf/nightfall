@@ -355,10 +355,19 @@ export default function GameBoard() {
 
   return (
     <div className="relative flex w-full max-w-5xl flex-col items-center gap-6">
-      {/* Opponent mode */}
+      {/* Mode selector: "Play as X against Y" */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
-          Opponent
+          Play as
+        </span>
+        <button type="button" className={pill(humanRole === "beast")} onClick={() => chooseSide("beast")}>
+          The Beast
+        </button>
+        <button type="button" className={pill(humanRole === "hunter")} onClick={() => chooseSide("hunter")}>
+          The Hunter
+        </button>
+        <span className="ml-2 font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
+          against
         </span>
         <button type="button" className={pill(!botRole)} onClick={() => setMode(false)}>
           Human
@@ -366,27 +375,6 @@ export default function GameBoard() {
         <button type="button" className={pill(!!botRole)} onClick={() => setMode(true)}>
           Bot
         </button>
-        {botRole && (
-          <>
-            <span className="ml-3 font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
-              Play as
-            </span>
-            <button
-              type="button"
-              className={pill(humanRole === "beast")}
-              onClick={() => chooseSide("beast")}
-            >
-              The Beast
-            </button>
-            <button
-              type="button"
-              className={pill(humanRole === "hunter")}
-              onClick={() => chooseSide("hunter")}
-            >
-              The Hunter
-            </button>
-          </>
-        )}
       </div>
 
       {/* HUD */}
@@ -433,171 +421,173 @@ export default function GameBoard() {
         </div>
       </div>
 
-      <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-stretch sm:justify-center sm:gap-10">
+      {/* Board — 4 rows like Uno: opponent | districts | center deck | your rack */}
+      <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-stretch sm:justify-center sm:gap-8">
         <RankingBoard
           ranking={state.colorRanking}
           selectable={selColor}
           onPick={onColorPick}
         />
 
-        <div key={dealKey} className="grid grid-cols-5 gap-2 sm:gap-3">
-          {/* Opponent's rack (top) */}
-          {state.hands[other(viewer)].map((_, i) => (
-            <div
-              key={`t${i}`}
-              className="nf-deal-card flex justify-center"
-              style={{ animationDelay: `${i * 50}ms` }}
-            >
-              {renderCard(other(viewer), i)}
-            </div>
-          ))}
+        <div className="flex flex-col gap-3">
+          {/* Row 1 — Opponent rack (face-down) */}
+          <div key={`opp-${dealKey}`} className="grid grid-cols-5 gap-2 sm:gap-3">
+            {state.hands[other(viewer)].map((_, i) => (
+              <div key={`t${i}`} className="nf-deal-card flex justify-center" style={{ animationDelay: `${i * 50}ms` }}>
+                {renderCard(other(viewer), i)}
+              </div>
+            ))}
+          </div>
 
-          {/* Residents per district */}
-          {state.districts.map((d, i) => {
-            const tokens = (
-              <div className="flex flex-col items-center gap-1 py-2">
-                <div className="flex items-center justify-center gap-1">
-                  {Array.from({ length: d.humans + d.vampires }, (_, k) => {
-                    const cursed = k < d.vampires;
-                    return (
-                      <span
-                        key={k}
-                        title={cursed ? "Cursed" : "Human"}
-                        className="h-3 w-3 rounded-full border"
-                        style={{
-                          background: cursed
-                            ? "var(--color-blood)"
-                            : "color-mix(in srgb, var(--color-parchment) 55%, transparent)",
-                          borderColor: cursed
-                            ? "var(--color-blood-bright)"
-                            : "color-mix(in srgb, var(--color-gold) 30%, transparent)",
-                          boxShadow: cursed ? "0 0 8px -2px var(--color-blood)" : undefined,
-                        }}
-                      />
-                    );
-                  })}
+          {/* Row 2 — Districts */}
+          <div className="grid grid-cols-5 gap-2 sm:gap-3">
+            {state.districts.map((d, i) => {
+              const tokens = (
+                <div className="flex flex-col items-center gap-1 py-2">
+                  <div className="flex items-center justify-center gap-1">
+                    {Array.from({ length: d.humans + d.vampires }, (_, k) => {
+                      const cursed = k < d.vampires;
+                      return (
+                        <span key={k} title={cursed ? "Cursed" : "Human"} className="h-3 w-3 rounded-full border"
+                          style={{
+                            background: cursed ? "var(--color-blood)" : "color-mix(in srgb, var(--color-parchment) 55%, transparent)",
+                            borderColor: cursed ? "var(--color-blood-bright)" : "color-mix(in srgb, var(--color-gold) 30%, transparent)",
+                            boxShadow: cursed ? "0 0 8px -2px var(--color-blood)" : undefined,
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="font-display text-[0.55rem] uppercase tracking-[0.2em] text-ash">
+                    District {i + 1}
+                  </span>
                 </div>
-                <span className="font-display text-[0.55rem] uppercase tracking-[0.2em] text-ash">
-                  District {i + 1}
-                </span>
-              </div>
-            );
-            return selDistrict ? (
-              <button
-                key={`d${i}`}
-                type="button"
-                onClick={() => onDistrictClick(i)}
-                style={{ animationDelay: `${i * 50}ms` }}
-                className="nf-deal-card rounded-md ring-2 ring-gold-light ring-offset-2 ring-offset-transparent transition-transform hover:scale-105"
-              >
-                {tokens}
-              </button>
-            ) : (
-              <div
-                key={`d${i}`}
-                className="nf-deal-card"
-                style={{ animationDelay: `${i * 50}ms` }}
-              >
-                {tokens}
-              </div>
-            );
-          })}
+              );
+              return selDistrict ? (
+                <button key={`d${i}`} type="button" onClick={() => onDistrictClick(i)}
+                  className="nf-deal-card rounded-md ring-2 ring-gold-light ring-offset-2 ring-offset-transparent transition-transform hover:scale-105"
+                  style={{ animationDelay: `${i * 50}ms` }}>
+                  {tokens}
+                </button>
+              ) : (
+                <div key={`d${i}`} className="nf-deal-card" style={{ animationDelay: `${i * 50}ms` }}>
+                  {tokens}
+                </div>
+              );
+            })}
+          </div>
 
-          {/* Your rack (bottom) */}
-          {state.hands[viewer].map((_, i) => (
-            <div
-              key={`b${i}`}
-              className="nf-deal-card flex justify-center"
-              style={{ animationDelay: `${i * 50}ms` }}
-            >
-              {renderCard(viewer, i)}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Action panel */}
-      {finished ? (
-        <div className="flex flex-col items-center gap-4 border border-[color-mix(in_srgb,var(--color-blood)_50%,transparent)] bg-[color-mix(in_srgb,var(--color-blood)_10%,transparent)] px-10 py-6 text-center">
-          <p className="font-display text-lg uppercase tracking-[0.3em] text-parchment">
-            {state.winner ? `${ROLE_LABEL[state.winner]} Wins` : "Finished"}
-          </p>
-          <button type="button" onClick={newGame} className="nf-btn nf-btn-primary px-7! py-2.5!">
-            Play Again
-          </button>
-        </div>
-      ) : botThinking ? (
-        <div className="flex flex-col items-center gap-3 py-4">
-          <p className="nf-log-in font-body text-sm italic text-gold-light">
-            {ROLE_LABEL[current]} (bot) is thinking…
-          </p>
-          <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-            Deck: {state.deck.length} · Discard: {state.discard.length}
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center gap-3">
-          {hint ? (
-            <div className="flex items-center gap-4">
-              <p className="font-body text-sm italic text-gold-light">{hint}</p>
-              <button
-                type="button"
-                onClick={() => setPending({ kind: "idle" })}
-                className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash hover:text-parchment"
-              >
-                Cancel
+          {/* Row 3 — Center: deck pile | drawn card | action buttons */}
+          {finished ? (
+            <div className="flex items-center justify-center gap-4 border border-[color-mix(in_srgb,var(--color-blood)_50%,transparent)] bg-[color-mix(in_srgb,var(--color-blood)_10%,transparent)] px-8 py-4 text-center">
+              <p className="font-display text-lg uppercase tracking-[0.3em] text-parchment">
+                {state.winner ? `${ROLE_LABEL[state.winner]} Wins` : "Finished"}
+              </p>
+              <button type="button" onClick={newGame} className="nf-btn nf-btn-primary px-6! py-2!">
+                Play Again
               </button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-4">
-              <span className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-                Drawn
-              </span>
-              {drawn ? (
-                <PlayingCard
-                  value={drawn.value}
-                  color={drawn.color}
-                  isTrump={drawn.color === trump}
-                />
-              ) : (
-                <span className="font-body text-sm italic text-ash">Deck empty</span>
-              )}
+            <div className="flex items-center justify-center gap-4">
+              {/* Deck pile visual */}
+              <div className="relative flex flex-col items-center gap-1.5">
+                <div className="relative aspect-5/7 w-14 sm:w-16">
+                  {/* Stacked shadow cards */}
+                  {state.deck.length > 2 && (
+                    <div className="absolute left-1 top-1 h-full w-full rounded-md border bg-crypt opacity-40"
+                      style={{ borderColor: "color-mix(in srgb, var(--color-gold) 16%, transparent)" }} />
+                  )}
+                  {state.deck.length > 0 && (
+                    <div className="absolute left-0.5 top-0.5 h-full w-full rounded-md border bg-crypt opacity-60"
+                      style={{ borderColor: "color-mix(in srgb, var(--color-gold) 16%, transparent)" }} />
+                  )}
+                  {state.deck.length > 0 ? (
+                    <div className="relative h-full w-full rounded-md border bg-crypt"
+                      style={{ borderColor: "color-mix(in srgb, var(--color-gold) 22%, transparent)" }}>
+                      <div className="absolute inset-1.5 rounded-sm border"
+                        style={{ borderColor: "color-mix(in srgb, var(--color-gold) 14%, transparent)" }} />
+                      <div className="absolute inset-0 grid place-items-center font-display text-xl text-[color-mix(in_srgb,var(--color-gold)_40%,transparent)]">
+                        ☩
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="h-full w-full rounded-md border border-dashed opacity-30"
+                      style={{ borderColor: "color-mix(in srgb, var(--color-gold) 30%, transparent)" }} />
+                  )}
+                </div>
+                <span className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
+                  {state.deck.length} left
+                </span>
+              </div>
+
+              {/* Drawn card or hint */}
+              <div className="flex flex-col items-center gap-1.5">
+                {botThinking ? (
+                  <div className="flex aspect-5/7 w-14 items-center justify-center sm:w-16">
+                    <p className="font-body text-xs italic text-gold-light text-center">thinking…</p>
+                  </div>
+                ) : drawn ? (
+                  <PlayingCard value={drawn.value} color={drawn.color} isTrump={drawn.color === trump} />
+                ) : (
+                  <div className="flex aspect-5/7 w-14 items-center justify-center sm:w-16">
+                    <p className="font-body text-xs italic text-ash text-center">empty</p>
+                  </div>
+                )}
+                <span className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
+                  {botThinking ? ROLE_LABEL[current] : "drawn"}
+                </span>
+              </div>
+
+              {/* Action buttons or hint */}
               <div className="flex flex-col gap-2">
-                {state.deck.length === 0 ? (
-                  <button type="button" onClick={onBuang} className="nf-btn nf-btn-primary px-6! py-2! text-[0.65rem]!">
+                {hint ? (
+                  <div className="flex flex-col items-start gap-2 max-w-40">
+                    <p className="font-body text-xs italic text-gold-light leading-snug">{hint}</p>
+                    <button type="button" onClick={() => setPending({ kind: "idle" })}
+                      className="font-display text-[0.6rem] uppercase tracking-[0.2em] text-ash hover:text-parchment">
+                      ← Cancel
+                    </button>
+                  </div>
+                ) : botThinking ? (
+                  <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
+                    Discard: {state.discard.length}
+                  </p>
+                ) : state.deck.length === 0 ? (
+                  <button type="button" onClick={onBuang} className="nf-btn nf-btn-primary px-5! py-2! text-[0.65rem]!">
                     Resolve Round
                   </button>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      onClick={onBuang}
-                      disabled={drawn.value === 8 && state.discard.length < 6}
-                      className="nf-btn nf-btn-primary px-6! py-2! text-[0.65rem]! disabled:cursor-not-allowed disabled:opacity-40"
-                    >
+                    <button type="button" onClick={onBuang}
+                      disabled={drawn?.value === 8 && state.discard.length < 6}
+                      className="nf-btn nf-btn-primary px-5! py-2! text-[0.65rem]! disabled:cursor-not-allowed disabled:opacity-40">
                       Discard &amp; Trigger
                     </button>
-                    <button type="button" onClick={onTukar} className="nf-btn nf-btn-ghost px-6! py-2! text-[0.65rem]!">
+                    <button type="button" onClick={onTukar}
+                      className="nf-btn nf-btn-ghost px-5! py-2! text-[0.65rem]!">
                       Swap into Slot
+                    </button>
+                    <button type="button" onClick={() => commit({ type: "callEnd" }, null)}
+                      disabled={!canCallEnd}
+                      className="nf-btn nf-btn-ghost px-5! py-2! text-[0.65rem]! disabled:cursor-not-allowed disabled:opacity-40">
+                      Call End
                     </button>
                   </>
                 )}
-                <button
-                  type="button"
-                  onClick={() => commit({ type: "callEnd" }, null)}
-                  disabled={!canCallEnd}
-                  className="nf-btn nf-btn-ghost px-6! py-2! text-[0.65rem]! disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Call End
-                </button>
               </div>
             </div>
           )}
-          <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-ash">
-            Deck: {state.deck.length} · Discard: {state.discard.length}
-          </p>
+
+          {/* Row 4 — Your rack (face-up) */}
+          <div key={`you-${dealKey}`} className="grid grid-cols-5 gap-2 sm:gap-3">
+            {state.hands[viewer].map((_, i) => (
+              <div key={`b${i}`} className="nf-deal-card flex justify-center" style={{ animationDelay: `${i * 50}ms` }}>
+                {renderCard(viewer, i)}
+              </div>
+            ))}
+          </div>
         </div>
-      )}
+      </div>
 
       {/* Action log */}
       {log.length > 0 && (
