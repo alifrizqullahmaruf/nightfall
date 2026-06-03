@@ -489,34 +489,52 @@ export default function GameBoard() {
             </div>
           ) : (
             <div className="flex items-center justify-center gap-4">
-              {/* Deck pile visual */}
+              {/* Deck pile visual — top card flips face-up when effect 2 is active */}
               <div className="relative flex flex-col items-center gap-1.5">
-                <div className="relative aspect-5/7 w-14 sm:w-16">
-                  {/* Stacked shadow cards */}
+                <div className="relative w-14 sm:w-16">
+                  {/* Shadow cards beneath the top */}
                   {state.deck.length > 2 && (
-                    <div className="absolute left-1 top-1 h-full w-full rounded-md border bg-crypt opacity-40"
+                    <div className="absolute left-1 top-1 aspect-5/7 w-full rounded-md border bg-crypt opacity-40"
                       style={{ borderColor: "color-mix(in srgb, var(--color-gold) 16%, transparent)" }} />
                   )}
-                  {state.deck.length > 0 && (
-                    <div className="absolute left-0.5 top-0.5 h-full w-full rounded-md border bg-crypt opacity-60"
+                  {state.deck.length > 1 && (
+                    <div className="absolute left-0.5 top-0.5 aspect-5/7 w-full rounded-md border bg-crypt opacity-60"
                       style={{ borderColor: "color-mix(in srgb, var(--color-gold) 16%, transparent)" }} />
                   )}
+
+                  {/* Top card: face-up when revealed, face-down otherwise */}
                   {state.deck.length > 0 ? (
-                    <div className="relative h-full w-full rounded-md border bg-crypt"
-                      style={{ borderColor: "color-mix(in srgb, var(--color-gold) 22%, transparent)" }}>
-                      <div className="absolute inset-1.5 rounded-sm border"
-                        style={{ borderColor: "color-mix(in srgb, var(--color-gold) 14%, transparent)" }} />
-                      <div className="absolute inset-0 grid place-items-center font-display text-xl text-[color-mix(in_srgb,var(--color-gold)_40%,transparent)]">
-                        ☩
+                    state.deckTopRevealed ? (
+                      // Efek 2 aktif → tampilkan kartu face-up di atas pile
+                      <div
+                        className="nf-deal-card relative"
+                        style={{ boxShadow: "0 0 20px -4px var(--color-gold)" }}
+                      >
+                        <PlayingCard
+                          value={state.deck[0].value}
+                          color={state.deck[0].color}
+                          isTrump={state.deck[0].color === trump}
+                        />
                       </div>
-                    </div>
+                    ) : (
+                      // Normal → face-down
+                      <div className="aspect-5/7 w-full rounded-md border bg-crypt"
+                        style={{ borderColor: "color-mix(in srgb, var(--color-gold) 22%, transparent)" }}>
+                        <div className="absolute inset-1.5 rounded-sm border"
+                          style={{ borderColor: "color-mix(in srgb, var(--color-gold) 14%, transparent)" }} />
+                        <div className="absolute inset-0 grid place-items-center font-display text-xl text-[color-mix(in_srgb,var(--color-gold)_40%,transparent)]">
+                          ☩
+                        </div>
+                      </div>
+                    )
                   ) : (
-                    <div className="h-full w-full rounded-md border border-dashed opacity-30"
+                    <div className="aspect-5/7 w-full rounded-md border border-dashed opacity-30"
                       style={{ borderColor: "color-mix(in srgb, var(--color-gold) 30%, transparent)" }} />
                   )}
                 </div>
-                <span className="font-display text-[0.6rem] uppercase tracking-[0.25em] text-ash">
-                  {state.deck.length} left
+
+                <span className={`font-display text-[0.6rem] uppercase tracking-[0.25em] ${state.deckTopRevealed ? "text-gold-light" : "text-ash"}`}>
+                  {state.deckTopRevealed ? "revealed!" : `${state.deck.length} left`}
                 </span>
               </div>
 
