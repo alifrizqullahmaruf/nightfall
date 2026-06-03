@@ -4,69 +4,195 @@ import { useEffect, useRef, useState } from "react";
 import { createInitialGameState } from "@/lib/game/setup";
 import { playTurn, type EffectParams, type TurnAction } from "@/lib/game/playTurn";
 import { playSound, setMuted, type SoundKind } from "@/lib/sound";
-import type { Card, Color, GameState, Role } from "@/lib/game/types";
+import type { Color, GameState, Role } from "@/lib/game/types";
 
 const other = (p: Role): Role => (p === "hunter" ? "beast" : "hunter");
 
-// ── Simple bot: pick a legal action (random, enough for a preview) ──────
-function botParamsFor(s: GameState, value: number): EffectParams {
-  const rand = (n: number) => Math.floor(Math.random() * n);
+export type BotLevel = "easy" | "medium" | "hard";
+
+// ── Bot helpers ───────────────────────────────────────────────────────────
+const rand = (n: number) => Math.floor(Math.random() * n);
+
+function randomParams(s: GameState, value: number): EffectParams {
   switch (value) {
-    case 1:
-    case 3:
-    case 6:
-      return { district: rand(5) };
+    case 1: case 3: case 6: return { district: rand(5) };
+    case 4: { const a = rand(5); let b = rand(5); if (b === a) b = (b + 1) % 5; return { districtA: a, districtB: b }; }
+    case 7: { const nt = s.colorRanking.slice(1); return { targetColor: nt[rand(nt.length)] }; }
+    default: return {};
+  }
+}
+
+/** Score a single district for the bot's role (positive = bot winning). */
+function districtScore(s: GameState, me: Role, i: number): number {
+  const trump = s.colorRanking[0];
+  const myCard = s.hands[me][i];
+  const oppCard = s.hands[other(me)][i];
+  const myTrump = myCard.color === trump;
+  const oppTrump = oppCard.color === trump;
+  if (myTrump !== oppTrump) return myTrump ? 2 : -2;
+  if (myCard.value !== oppCard.value) return myCard.value > oppCard.value ? 1 : -1;
+  const myRank = s.colorRanking.indexOf(myCard.color);
+  const oppRank = s.colorRanking.indexOf(oppCard.color);
+  return myRank < oppRank ? 1 : -1;
+}
+
+/** Total board score for the bot. */
+function boardScore(s: GameState, me: Role): number {
+  return [0, 1, 2, 3, 4].reduce((sum, i) => sum + districtScore(s, me, i), 0);
+}
+
+/** Smart params — pick best target for each effect. */
+function smartParams(s: GameState, me: Role, value: number): EffectParams {
+  const opp = other(me);
+  const trump = s.colorRanking[0];
+  switch (value) {
+    case 1: {
+      // Reveal our weakest card (already known to us, so forced reveal — pick worst)
+      const worst = [0,1,2,3,4].reduce((a, b) =>
+        districtScore(s, me, a) <= districtScore(s, me, b) ? a : b);
+      return { district: worst };
+    }
+    case 3: {
+      // Reveal opponent's strongest-looking card
+      const best = [0,1,2,3,4].reduce((a, b) => {
+        const ca = s.hands[opp][a]; const cb = s.hands[opp][b];
+        return (ca.color === trump ? 10 : ca.value) >= (cb.color === trump ? 10 : cb.value) ? a : b;
+      });
+      return { district: best };
+    }
     case 4: {
-      const a = rand(5);
-      let b = rand(5);
-      if (b === a) b = (b + 1) % 5;
-      return { districtA: a, districtB: b };
+      // Swap our worst district with our best — put strong cards where we're losing
+      const scores = [0,1,2,3,4].map((i) => districtScore(s, me, i));
+      const worst = scores.indexOf(Math.min(...scores));
+      const best = scores.indexOf(Math.max(...scores));
+      return worst !== best ? { districtA: worst, districtB: best } : { districtA: 0, districtB: 1 };
+    }
+    case 6: {
+      // Swap at the district we're losing most
+      const losing = [0,1,2,3,4].reduce((a, b) =>
+        districtScore(s, me, a) <= districtScore(s, me, b) ? a : b);
+      return { district: losing };
     }
     case 7: {
-      const nonTrump = s.colorRanking.slice(1);
-      return { targetColor: nonTrump[rand(nonTrump.length)] };
+      // Switch Trump to our most-held color
+      const colorCount = s.hands[me].reduce((acc, c) => {
+        acc[c.color] = (acc[c.color] ?? 0) + 1; return acc;
+      }, {} as Record<string, number>);
+      const best = s.colorRanking.slice(1).reduce((a, b) =>
+        (colorCount[a] ?? 0) >= (colorCount[b] ?? 0) ? a : b);
+      return { targetColor: best };
     }
-    default:
-      return {};
+    default: return {};
   }
 }
 
-function botDiscardDrawn(s: GameState, drawn: Card) {
-  return {
-    action: {
-      type: "discardDrawn",
-      params: botParamsFor(s, drawn.value),
-    } as TurnAction,
-    discardedValue: drawn.value as number | null,
-  };
-}
+type BotResult = { action: TurnAction; discardedValue: number | null };
 
-function chooseBotAction(s: GameState): {
-  action: TurnAction;
-  discardedValue: number | null;
-} {
+// ── EASY: fully random legal moves ───────────────────────────────────────
+function easyBot(s: GameState): BotResult {
   const me = s.currentTurn;
-  if (s.deck.length === 0) {
-    return { action: { type: "discardDrawn" }, discardedValue: null };
-  }
+  if (s.deck.length === 0) return { action: { type: "discardDrawn" }, discardedValue: null };
   const drawn = s.deck[0];
-  const canDiscardDrawn = !(drawn.value === 8 && s.discard.length < 6);
-  const wantSwap = Math.random() < 0.4 || !canDiscardDrawn;
-
-  if (wantSwap) {
-    const legalSlots = [0, 1, 2, 3, 4].filter(
-      (i) => !(s.hands[me][i].value === 8 && s.discard.length < 6),
-    );
-    if (legalSlots.length > 0) {
-      const slot = legalSlots[Math.floor(Math.random() * legalSlots.length)];
-      const removed = s.hands[me][slot];
-      return {
-        action: { type: "swap", slot, params: botParamsFor(s, removed.value) },
-        discardedValue: removed.value,
-      };
+  const canDiscard = !(drawn.value === 8 && s.discard.length < 6);
+  if (Math.random() < 0.4 || !canDiscard) {
+    const legal = [0,1,2,3,4].filter((i) => !(s.hands[me][i].value === 8 && s.discard.length < 6));
+    if (legal.length) {
+      const slot = legal[rand(legal.length)];
+      return { action: { type: "swap", slot, params: randomParams(s, s.hands[me][slot].value) }, discardedValue: s.hands[me][slot].value };
     }
   }
-  return botDiscardDrawn(s, drawn);
+  return { action: { type: "discardDrawn", params: randomParams(s, drawn.value) }, discardedValue: drawn.value };
+}
+
+// ── MEDIUM: heuristic — keep Trumps, use effects wisely ──────────────────
+function mediumBot(s: GameState): BotResult {
+  const me = s.currentTurn;
+  if (s.deck.length === 0) return { action: { type: "discardDrawn" }, discardedValue: null };
+  const trump = s.colorRanking[0];
+  const drawn = s.deck[0];
+  const canDiscard8 = s.discard.length >= 6;
+
+  // Call end if winning majority of districts
+  if (s.discard.length >= 6 && boardScore(s, me) > 0) {
+    return { action: { type: "callEnd" }, discardedValue: null };
+  }
+
+  // If drawn card is Trump → swap it into our weakest district
+  if (drawn.color === trump) {
+    const scores = [0,1,2,3,4].map((i) => districtScore(s, me, i));
+    const worst = scores.indexOf(Math.min(...scores));
+    return { action: { type: "swap", slot: worst, params: smartParams(s, me, s.hands[me][worst].value) }, discardedValue: s.hands[me][worst].value };
+  }
+
+  // Use useful effects (3,6,7) rather than discard randomly
+  const usefulEffects = [3, 6, 7];
+  if (usefulEffects.includes(drawn.value) && !(drawn.value === 8 && !canDiscard8)) {
+    return { action: { type: "discardDrawn", params: smartParams(s, me, drawn.value) }, discardedValue: drawn.value };
+  }
+
+  // Swap drawn into rack if it improves our weakest district
+  const scores = [0,1,2,3,4].map((i) => districtScore(s, me, i));
+  const worst = scores.indexOf(Math.min(...scores));
+  const worstCard = s.hands[me][worst];
+  const drawnScore = (drawn.color === trump ? 10 : drawn.value);
+  const worstScore = (worstCard.color === trump ? 10 : worstCard.value);
+  if (drawnScore > worstScore && !(worstCard.value === 8 && !canDiscard8)) {
+    return { action: { type: "swap", slot: worst, params: smartParams(s, me, worstCard.value) }, discardedValue: worstCard.value };
+  }
+
+  if (drawn.value === 8 && !canDiscard8) {
+    // Can't discard 8 — swap into a bad slot instead
+    const legal = [0,1,2,3,4].filter((i) => !(s.hands[me][i].value === 8 && !canDiscard8));
+    if (legal.length) {
+      const slot = legal[rand(legal.length)];
+      return { action: { type: "swap", slot, params: smartParams(s, me, s.hands[me][slot].value) }, discardedValue: s.hands[me][slot].value };
+    }
+  }
+  return { action: { type: "discardDrawn", params: smartParams(s, me, drawn.value) }, discardedValue: drawn.value };
+}
+
+// ── HARD: medium + evaluates ALL swap options, picks highest board score ──
+function hardBot(s: GameState): BotResult {
+  const me = s.currentTurn;
+  if (s.deck.length === 0) return { action: { type: "discardDrawn" }, discardedValue: null };
+  const canDiscard8 = s.discard.length >= 6;
+  const drawn = s.deck[0];
+
+  // Call end if clearly winning
+  if (s.discard.length >= 6 && boardScore(s, me) >= 2) {
+    return { action: { type: "callEnd" }, discardedValue: null };
+  }
+
+  let best: BotResult = { action: { type: "discardDrawn", params: smartParams(s, me, drawn.value) }, discardedValue: drawn.value };
+  let bestScore = -Infinity;
+
+  // Evaluate discard drawn
+  if (!(drawn.value === 8 && !canDiscard8)) {
+    const score = boardScore(s, me) + (drawn.value === 5 ? 0.5 : 0);
+    if (score > bestScore) { bestScore = score; best = { action: { type: "discardDrawn", params: smartParams(s, me, drawn.value) }, discardedValue: drawn.value }; }
+  }
+
+  // Evaluate each swap slot
+  for (let slot = 0; slot < 5; slot++) {
+    const removed = s.hands[me][slot];
+    if (removed.value === 8 && !canDiscard8) continue;
+    // Simulate swap
+    const newHand = [...s.hands[me]];
+    newHand[slot] = { ...drawn, revealed: false };
+    const simState: GameState = { ...s, hands: { ...s.hands, [me]: newHand } };
+    const score = boardScore(simState, me);
+    if (score > bestScore) {
+      bestScore = score;
+      best = { action: { type: "swap", slot, params: smartParams(s, me, removed.value) }, discardedValue: removed.value };
+    }
+  }
+  return best;
+}
+
+function chooseBotAction(s: GameState, level: BotLevel): BotResult {
+  if (level === "easy") return easyBot(s);
+  if (level === "medium") return mediumBot(s);
+  return hardBot(s);
 }
 import PlayingCard from "../_components/PlayingCard";
 import RankingBoard from "../_components/RankingBoard";
@@ -142,6 +268,7 @@ export default function GameBoard() {
   const [gameId, setGameId] = useState(0);
   const [botRole, setBotRole] = useState<Role | null>(null);
   const [humanRole, setHumanRole] = useState<Role>("beast");
+  const [botLevel, setBotLevel] = useState<BotLevel>("easy");
   const logId = useRef(0);
 
   const current = state.currentTurn;
@@ -276,7 +403,8 @@ export default function GameBoard() {
 
   const dealKey = `${gameId}-${state.round}`;
 
-  function setMode(useBot: boolean) {
+  function setMode(useBot: boolean, level?: BotLevel) {
+    if (level) setBotLevel(level);
     setBotRole(useBot ? other(humanRole) : null);
     newGame();
   }
@@ -295,7 +423,7 @@ export default function GameBoard() {
     if (state.currentTurn !== botRole) return;
     if (pending.kind !== "idle") return;
     const timer = setTimeout(() => {
-      const { action, discardedValue } = chooseBotAction(state);
+      const { action, discardedValue } = chooseBotAction(state, botLevel);
       commit(action, discardedValue);
     }, 1100);
     return () => clearTimeout(timer);
@@ -372,8 +500,14 @@ export default function GameBoard() {
         <button type="button" className={pill(!botRole)} onClick={() => setMode(false)}>
           Human
         </button>
-        <button type="button" className={pill(!!botRole)} onClick={() => setMode(true)}>
-          Bot
+        <button type="button" className={pill(!!botRole && botLevel === "easy")} onClick={() => setMode(true, "easy")}>
+          Bot: Easy
+        </button>
+        <button type="button" className={pill(!!botRole && botLevel === "medium")} onClick={() => setMode(true, "medium")}>
+          Bot: Medium
+        </button>
+        <button type="button" className={pill(!!botRole && botLevel === "hard")} onClick={() => setMode(true, "hard")}>
+          Bot: Hard
         </button>
       </div>
 
@@ -542,7 +676,7 @@ export default function GameBoard() {
               <div className="flex flex-col items-center gap-1.5">
                 {botThinking ? (
                   <div className="flex aspect-5/7 w-14 items-center justify-center sm:w-16">
-                    <p className="font-body text-xs italic text-gold-light text-center">thinking…</p>
+                    <p className="font-body text-xs italic text-gold-light text-center">thinking… ({botLevel})</p>
                   </div>
                 ) : drawn ? (
                   <PlayingCard value={drawn.value} color={drawn.color} isTrump={drawn.color === trump} />
